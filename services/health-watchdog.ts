@@ -25,6 +25,8 @@ export interface WatchdogResult {
 
 const ALERT_COOLDOWN_MS = 30 * 60 * 1000;
 const FAIL_STREAK_BEFORE_ALERT = 2;
+/** Privremeno isključeno — Render sleep lažno pali PDF converter alarm. */
+const HEALTH_ALERTS_ENABLED = false;
 
 export async function ensureHealthAlertSchema(): Promise<void> {
   await execute(`
@@ -141,6 +143,7 @@ async function sendSlack(text: string): Promise<boolean> {
 }
 
 async function sendAlertChannels(subject: string, body: string): Promise<boolean> {
+  if (!HEALTH_ALERTS_ENABLED) return false;
   const { emails, slack } = alertTargets();
   let sent = false;
   if (slack) {
@@ -219,6 +222,7 @@ export async function runHealthWatchdog(): Promise<WatchdogResult> {
 }
 
 export function healthAlertsConfigured(): boolean {
+  if (!HEALTH_ALERTS_ENABLED) return false;
   const { emails, slack } = alertTargets();
   return Boolean(slack || (emails.length && isResendConfigured()));
 }
