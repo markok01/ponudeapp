@@ -16,6 +16,8 @@ export interface SessionPayload {
   sv: number;
   /** organization_id (JWT v6+); v5 čita se iz users tabele */
   oid?: number;
+  /** 1 = ostani ulogovan (duga sesija, bez idle logout-a) */
+  rm?: number;
   exp: number;
 }
 
@@ -31,6 +33,12 @@ function signPayload(payloadB64: string): string {
   return createHmac("sha256", getSecret()).update(payloadB64).digest("base64url");
 }
 
+export function isRememberSession(payload: SessionPayload): boolean {
+  if (payload.rm === 1) return true;
+  const remaining = payload.exp - Math.floor(Date.now() / 1000);
+  return remaining > 30 * 86400;
+}
+
 export function createSessionToken(
   user: {
     id: number;
@@ -41,12 +49,14 @@ export function createSessionToken(
   },
   maxAgeSec = getSessionMaxAgeSec(true),
 ): string {
+  const remember = maxAgeSec > 14 * 86400;
   const payload: SessionPayload = {
     v: TOKEN_VERSION,
     userId: user.id,
     ...(user.sessionId ? { sid: user.sessionId } : {}),
     ...(user.organizationId ? { oid: user.organizationId } : {}),
     sv: user.sessionVersion ?? 1,
+    ...(remember ? { rm: 1 } : {}),
     exp: Math.floor(Date.now() / 1000) + maxAgeSec,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString("base64url");

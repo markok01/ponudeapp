@@ -35,7 +35,6 @@ import { QuoteStatusBadge } from "@/components/quotes/quote-status-badge";
 import { InfoHint } from "@/components/ui/info-hint";
 import { isQuoteLocked, type QuoteStatus } from "@/lib/quote-status";
 import type { QuoteWithItems } from "@/types";
-import { exportQuoteExcel } from "@/utils/export-excel";
 import { formatCurrency, formatDate } from "@/utils/format";
 import { getQuoteLabel } from "@/utils/format-quote-number";
 import { useOrgAccess } from "@/hooks/use-org-access";
@@ -48,6 +47,7 @@ export default function QuoteDetailPage() {
   const [quote, setQuote] = useState<QuoteWithItems | null>(null);
   const [loading, setLoading] = useState(true);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [excelModalOpen, setExcelModalOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailTo, setEmailTo] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
@@ -81,8 +81,11 @@ export default function QuoteDetailPage() {
     if (pdfModalOpen) {
       items.push({ label: "PDF" });
     }
+    if (excelModalOpen) {
+      items.push({ label: "Excel" });
+    }
     return items;
-  }, [quote, quoteLabel, pdfModalOpen, t]);
+  }, [quote, quoteLabel, pdfModalOpen, excelModalOpen, t]);
 
   const totals = quote
     ? {
@@ -232,18 +235,7 @@ export default function QuoteDetailPage() {
           <Button
             variant="outline"
             className="w-full sm:w-auto no-print"
-            onClick={async () => {
-              try {
-                const settings = await fetchAppSettings();
-                await exportQuoteExcel(
-                  quote,
-                  resolveCatalogThemeFromSettings(settings),
-                );
-                toast.success(t("quotes.excelDownloaded"));
-              } catch {
-                toast.error(t("quotes.excelFailed"));
-              }
-            }}
+            onClick={() => setExcelModalOpen(true)}
           >
             <FileSpreadsheet className="h-4 w-4" />
             {t("quotes.excel")}
@@ -414,8 +406,15 @@ export default function QuoteDetailPage() {
 
       <QuoteExportModal
         quote={quote}
+        format="pdf"
         open={pdfModalOpen}
         onOpenChange={setPdfModalOpen}
+      />
+      <QuoteExportModal
+        quote={quote}
+        format="excel"
+        open={excelModalOpen}
+        onOpenChange={setExcelModalOpen}
       />
     </DashboardShell>
   );

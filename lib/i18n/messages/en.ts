@@ -528,15 +528,23 @@ export const messagesEn: Messages = {
     excel: "Excel",
     excelDownloaded: "Excel downloaded",
     excelFailed: "Excel export failed",
+    exportExcelTitle: "Export quote Excel",
+    exportExcelDesc: "Customize the Excel file before download.",
+    exportExcelIncludes:
+      "Excel uses formulas: change discount %, quantity, or price — line amounts and totals recalculate.",
+    exportExcel: "Export Excel",
     exportPdfTitle: "Export quote PDF",
     exportPdfDesc: "Customize the PDF before download. Logo is set in Settings.",
     exportPdfIncludes:
       "PDF includes: product name, SKU, quantity, price, discount, and totals.",
     exportPdfIncludesLong:
-      "PDF includes: product name, price excl. VAT and incl. VAT — both with discount applied. Optional: UoM column and total at bottom.",
+      "PDF includes: product name, price excl. VAT and incl. VAT — both with discount applied. Optional: UoM, per-line discount, and total at bottom.",
     showMeasureUnitPdf: "Show UoM column (measure unit)",
     measureUnitPdfPlaceholder:
       "On: Name | UoM | Ex VAT | Inc VAT. Off: name and two price columns only.",
+    showDiscountPdf: "Show discount per product",
+    discountPdfPlaceholder:
+      "Adds a Discount (%) column for each line. In Excel, amounts and totals recalculate when you change the discount.",
     showTotalPdf: "Show total at bottom of PDF",
     totalPdfPlaceholder: "Optional — total incl. VAT below the table",
     exportPdf: "Export PDF",

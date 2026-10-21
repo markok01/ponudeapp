@@ -170,8 +170,56 @@ export async function createUserSession(
     trustLevel: TrustLevel;
   },
 ): Promise<string> {
-  await assertCanCreateSession(userId);
   await purgeBrokenSessions(userId);
+
+  const deviceId = options?.deviceId ?? null;
+  if (deviceId) {
+    const existing = await query<RowDataPacket[]>(
+      `SELECT id FROM user_sessions
+       WHERE user_id = ? AND device_id = ? AND expires_at >= NOW()
+       ORDER BY last_activity_at DESC
+       LIMIT 1`,
+      [userId, deviceId],
+    );
+    if (existing[0]?.id) {
+      const rawToken = generateRawSessionToken();
+      const tokenHash = hashSessionToken(rawToken);
+      const expiresAt = toMysqlUtcDatetime(new Date(Date.now() + maxAgeSec * 1000));
+      await execute(
+        `UPDATE user_sessions SET
+           token_hash = ?,
+           expires_at = ?,
+           device_label = COALESCE(?, device_label),
+           user_agent = COALESCE(?, user_agent),
+           ip_address = COALESCE(?, ip_address),
+           geo_city = COALESCE(?, geo_city),
+           geo_country = COALESCE(?, geo_country),
+           geo_country_code = COALESCE(?, geo_country_code),
+           trust_score = ?,
+           trust_level = ?,
+           last_seen_at = NOW(),
+           last_activity_at = NOW()
+         WHERE id = ? AND user_id = ?`,
+        [
+          tokenHash,
+          expiresAt,
+          client?.deviceLabel ?? null,
+          client?.userAgent ?? null,
+          client?.ipAddress ?? null,
+          client?.geoCity ?? null,
+          client?.geoCountry ?? null,
+          client?.geoCountryCode ?? null,
+          options?.trustScore ?? 0,
+          options?.trustLevel ?? "low",
+          existing[0].id,
+          userId,
+        ],
+      );
+      return rawToken;
+    }
+  }
+
+  await assertCanCreateSession(userId);
 
   const rowId = newSessionRowId();
   const rawToken = generateRawSessionToken();
@@ -179,7 +227,6 @@ export async function createUserSession(
   const expiresAt = toMysqlUtcDatetime(new Date(Date.now() + maxAgeSec * 1000));
   const trustScore = options?.trustScore ?? 0;
   const trustLevel = options?.trustLevel ?? "low";
-  const deviceId = options?.deviceId ?? null;
 
   await execute(
     `INSERT INTO user_sessions (
@@ -254,22 +301,38 @@ export async function resolveUserSession(
   return mapResolved(rows[0]);
 }
 
-export async function touchUserSession(rawSid: string): Promise<void> {
+export async function touchUserSession(
+  rawSid: string,
+  extendMaxAgeSec?: number,
+): Promise<void> {
   const tokenHash = hashSessionToken(rawSid);
+  const expiresSql =
+    typeof extendMaxAgeSec === "number" && extendMaxAgeSec > 0
+      ? ", expires_at = DATE_ADD(NOW(), INTERVAL ? SECOND)"
+      : "";
+  const params: Array<string | number> =
+    typeof extendMaxAgeSec === "number" && extendMaxAgeSec > 0
+      ? [extendMaxAgeSec, tokenHash]
+      : [tokenHash];
+
   const result = await execute(
     `UPDATE user_sessions
-     SET last_seen_at = NOW(), last_activity_at = NOW()
+     SET last_seen_at = NOW(), last_activity_at = NOW()${expiresSql}
      WHERE token_hash = ? AND expires_at >= NOW()`,
-    [tokenHash],
+    params,
   );
   if ((result.affectedRows ?? 0) > 0) return;
 
   if (isLegacySessionId(rawSid)) {
+    const legacyParams: Array<string | number> =
+      typeof extendMaxAgeSec === "number" && extendMaxAgeSec > 0
+        ? [extendMaxAgeSec, rawSid]
+        : [rawSid];
     await execute(
       `UPDATE user_sessions
-       SET last_seen_at = NOW(), last_activity_at = NOW()
+       SET last_seen_at = NOW(), last_activity_at = NOW()${expiresSql}
        WHERE id = ? AND expires_at >= NOW()`,
-      [rawSid],
+      legacyParams,
     );
   }
 }

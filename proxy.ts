@@ -105,11 +105,7 @@ export async function proxy(request: NextRequest) {
         const next = safeNextPath(request.nextUrl.searchParams.get("next"));
         return NextResponse.redirect(new URL(next, request.url));
       }
-      if (pathname === "/login") {
-        const res = NextResponse.next();
-        res.cookies.set(SESSION_COOKIE, "", clearSessionCookieOptions());
-        return res;
-      }
+      // Ne briši cookie ako /api/auth/me nije odgovorio — to je izbacivalo korisnika pri otvaranju app-a.
     }
     return NextResponse.next();
   }

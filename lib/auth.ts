@@ -2,6 +2,7 @@ import { timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import {
+  getSessionMaxAgeSec,
   isAuthEnabled,
   SESSION_COOKIE,
 } from "@/lib/auth-config";
@@ -9,7 +10,7 @@ import { isSuperAdmin } from "@/lib/superadmin";
 import { getOrganizationById } from "@/services/organizations";
 import { getUserById } from "@/services/users";
 import { writeSecurityAuditLog } from "@/lib/security/audit-log";
-import { parseSessionToken } from "@/lib/session-token";
+import { isRememberSession, parseSessionToken } from "@/lib/session-token";
 import {
   isAdminSessionIdleExpired,
   resolveUserSession,
@@ -19,6 +20,7 @@ import {
 
 export {
   createSessionToken,
+  isRememberSession,
   parseSessionToken,
   verifySessionToken,
   type SessionPayload,
@@ -92,6 +94,7 @@ export async function getSessionUser(
     }
 
     if (
+      !isRememberSession(payload) &&
       (user.role === "admin" ||
         user.role === "owner" ||
         isSuperAdmin(user)) &&
@@ -107,7 +110,10 @@ export async function getSessionUser(
       return null;
     }
 
-    await touchUserSession(payload.sid);
+    await touchUserSession(
+      payload.sid,
+      isRememberSession(payload) ? getSessionMaxAgeSec(true) : undefined,
+    );
   }
 
   if (!user.organization_id) return null;

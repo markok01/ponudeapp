@@ -6,14 +6,26 @@ import {
   hexToArgb,
   normalizeCatalogColors,
 } from "@/lib/catalog-theme";
-import { linePriceAfterDiscount, linePriceWithPdv } from "@/utils/quote-calc";
 import { formatDate } from "@/utils/format";
 import { getQuoteLabel } from "@/utils/format-quote-number";
+
+function colLetter(col: number): string {
+  let n = col;
+  let s = "";
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
 
 export async function exportQuoteExcel(
   quote: QuoteWithItems,
   catalogColors?: CatalogColorPalette | null,
+  options?: { showDiscount?: boolean },
 ) {
+  const showDiscount = options?.showDiscount !== false;
   const theme = normalizeCatalogColors(catalogColors, CATALOG_THEME_DEFAULT);
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Ponuda");
@@ -42,17 +54,38 @@ export async function exportQuoteExcel(
     metaRow += 1;
   }
 
-  const headerRowNum = metaRow + 1;
-  const headerRow = sheet.getRow(headerRowNum);
-  [
+  if (showDiscount) {
+    sheet.getCell(`A${metaRow}`).value =
+      "Izmenite količinu, cenu ili rabat % — iznosi i ukupno se računaju automatski.";
+    sheet.getCell(`A${metaRow}`).font = {
+      italic: true,
+      size: 9,
+      color: { argb: "FF667085" },
+    };
+    sheet.mergeCells(`A${metaRow}:G${metaRow}`);
+    metaRow += 1;
+  }
+
+  const headers = [
     "Šifra",
     "Proizvod",
     "Količina",
     "Cena / jm",
-    "Rabat %",
+    ...(showDiscount ? ["Rabat %"] : []),
     "Bez PDV (linija)",
     "Sa PDV (linija)",
-  ].forEach((h, i) => {
+    "PDV %",
+  ];
+  const qtyCol = 3;
+  const priceCol = 4;
+  const discountCol = showDiscount ? 5 : null;
+  const netCol = showDiscount ? 6 : 5;
+  const grossCol = showDiscount ? 7 : 6;
+  const pdvCol = showDiscount ? 8 : 7;
+
+  const headerRowNum = metaRow + 1;
+  const headerRow = sheet.getRow(headerRowNum);
+  headers.forEach((h, i) => {
     const cell = headerRow.getCell(i + 1);
     cell.value = h;
     cell.font = { bold: true, color: { argb: hexToArgb(theme.headerText) } };
@@ -63,35 +96,68 @@ export async function exportQuoteExcel(
     };
   });
 
+  const firstDataRow = headerRowNum + 1;
+  const lastDataRow = Math.max(firstDataRow, headerRowNum + quote.items.length);
+
   quote.items.forEach((item, index) => {
-    const row = sheet.getRow(headerRowNum + 1 + index);
-    const qty = item.qty || 1;
+    const rowNum = firstDataRow + index;
+    const row = sheet.getRow(rowNum);
     row.getCell(1).value = item.sku;
     row.getCell(2).value = item.name;
-    row.getCell(3).value = qty;
-    row.getCell(4).value = item.unit_price;
-    row.getCell(5).value = item.discount_percent;
-    row.getCell(6).value =
-      linePriceAfterDiscount(item.unit_price, item.discount_percent) * qty;
-    row.getCell(7).value =
-      linePriceWithPdv(
-        item.unit_price,
-        item.discount_percent,
-        item.pdv_percent,
-      ) * qty;
-    row.getCell(4).numFmt = moneyFmt;
-    row.getCell(6).numFmt = moneyFmt;
-    row.getCell(7).numFmt = moneyFmt;
-    row.getCell(4).font = { color: { argb: hexToArgb(theme.price) } };
-    row.getCell(7).font = { color: { argb: hexToArgb(theme.price) } };
+    row.getCell(qtyCol).value = item.qty || 1;
+    row.getCell(priceCol).value = item.unit_price;
+    row.getCell(pdvCol).value = item.pdv_percent ?? 0;
+
+    const qtyRef = `${colLetter(qtyCol)}${rowNum}`;
+    const priceRef = `${colLetter(priceCol)}${rowNum}`;
+    const pdvRef = `${colLetter(pdvCol)}${rowNum}`;
+    const netRef = `${colLetter(netCol)}${rowNum}`;
+
+    if (discountCol != null) {
+      row.getCell(discountCol).value = item.discount_percent ?? 0;
+      row.getCell(discountCol).numFmt = "0.00";
+      const discRef = `${colLetter(discountCol)}${rowNum}`;
+      row.getCell(netCol).value = {
+        formula: `${qtyRef}*${priceRef}*(1-${discRef}/100)`,
+      };
+    } else {
+      const baked = item.discount_percent ?? 0;
+      row.getCell(netCol).value = {
+        formula: `${qtyRef}*${priceRef}*(1-${baked}/100)`,
+      };
+    }
+
+    row.getCell(grossCol).value = {
+      formula: `${netRef}*(1+${pdvRef}/100)`,
+    };
+
+    row.getCell(priceCol).numFmt = moneyFmt;
+    row.getCell(netCol).numFmt = moneyFmt;
+    row.getCell(grossCol).numFmt = moneyFmt;
+    row.getCell(pdvCol).numFmt = "0.00";
+    row.getCell(priceCol).font = { color: { argb: hexToArgb(theme.price) } };
+    row.getCell(grossCol).font = { color: { argb: hexToArgb(theme.price) } };
   });
 
-  const totalRow = sheet.getRow(headerRowNum + 1 + quote.items.length);
-  totalRow.getCell(6).value = "UKUPNO";
-  totalRow.getCell(6).font = { bold: true };
-  totalRow.getCell(7).value = quote.total;
-  totalRow.getCell(7).numFmt = moneyFmt;
-  totalRow.getCell(7).font = {
+  const totalRow = sheet.getRow(lastDataRow + 1);
+  const labelCol = Math.max(1, netCol - 1);
+  totalRow.getCell(labelCol).value = "UKUPNO";
+  totalRow.getCell(labelCol).font = { bold: true };
+
+  if (quote.items.length > 0) {
+    const netRange = `${colLetter(netCol)}${firstDataRow}:${colLetter(netCol)}${lastDataRow}`;
+    const grossRange = `${colLetter(grossCol)}${firstDataRow}:${colLetter(grossCol)}${lastDataRow}`;
+    totalRow.getCell(netCol).value = { formula: `SUM(${netRange})` };
+    totalRow.getCell(grossCol).value = { formula: `SUM(${grossRange})` };
+  } else {
+    totalRow.getCell(netCol).value = 0;
+    totalRow.getCell(grossCol).value = 0;
+  }
+
+  totalRow.getCell(netCol).numFmt = moneyFmt;
+  totalRow.getCell(grossCol).numFmt = moneyFmt;
+  totalRow.getCell(netCol).font = { bold: true };
+  totalRow.getCell(grossCol).font = {
     bold: true,
     color: { argb: hexToArgb(theme.priceTotal) },
   };
@@ -101,10 +167,13 @@ export async function exportQuoteExcel(
     { width: 36 },
     { width: 10 },
     { width: 14 },
-    { width: 12 },
-    { width: 16 },
-    { width: 16 },
+    ...(showDiscount ? [{ width: 12 }] : []),
+    { width: 18 },
+    { width: 18 },
+    { width: 10 },
   ];
+
+  sheet.getColumn(pdvCol).hidden = true;
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {

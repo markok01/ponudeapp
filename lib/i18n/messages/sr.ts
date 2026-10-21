@@ -527,15 +527,23 @@ export const messagesSr = {
     excel: "Excel",
     excelDownloaded: "Excel preuzet",
     excelFailed: "Excel export nije uspeo",
+    exportExcelTitle: "Export Excel ponude",
+    exportExcelDesc: "Prilagodite Excel pre preuzimanja.",
+    exportExcelIncludes:
+      "Excel sadrži formule: promenite rabat %, količinu ili cenu — iznosi i ukupno se sabiraju sami.",
+    exportExcel: "Export Excel",
     exportPdfTitle: "Export PDF ponude",
     exportPdfDesc: "Prilagodite PDF pre preuzimanja. Logo se postavlja u Podešavanjima.",
     exportPdfIncludes:
       "PDF sadrži: naziv artikla, šifru, količinu, cenu, rabat i ukupno.",
     exportPdfIncludesLong:
-      "PDF sadrži: naziv artikla, cenu bez PDV i cenu sa PDV — obe cene sa uračunatim rabatom. Opciono: kolona M.j. i ukupno na dnu.",
+      "PDF sadrži: naziv artikla, cenu bez PDV i cenu sa PDV — obe cene sa uračunatim rabatom. Opciono: M.j., rabat po stavci i ukupno na dnu.",
     showMeasureUnitPdf: "Prikaži kolonu M.j. (merna jedinica)",
     measureUnitPdfPlaceholder:
       "Uključeno: Naziv | M.j. | Bez PDV | Sa PDV. Isključeno: samo naziv i dve cene.",
+    showDiscountPdf: "Prikaži rabat po proizvodu",
+    discountPdfPlaceholder:
+      "Dodaje kolonu Rabat (%) za svaku stavku. U Excelu iznosi i ukupno se računaju formulom kad promenite rabat.",
     showTotalPdf: "Prikaži ukupno na dnu PDF-a",
     totalPdfPlaceholder: "Opciono — ukupan iznos sa PDV ispod tabele.",
     exportPdf: "Export PDF",

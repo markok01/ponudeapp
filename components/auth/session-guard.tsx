@@ -44,7 +44,6 @@ export function SessionGuard() {
         failCountRef.current += 1;
         if (failCountRef.current < LOGOUT_FAIL_THRESHOLD) return;
 
-        await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
         router.replace("/login?reason=session_revoked");
         router.refresh();
         return;

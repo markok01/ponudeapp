@@ -57,7 +57,7 @@ function buildPdfTheme(palette?: CatalogColorPalette | null): PdfThemeColors {
 }
 
 export interface GenerateQuotePdfOptions {
-  /** @deprecated Rabat je uvek uračunat u cene; opcija se ignoriše. */
+  /** Kolona rabat % po stavci. Cene i dalje imaju rabat uračunat. */
   showDiscount?: boolean;
   showTotalSummary: boolean;
   /** Kolona M.j. (merna jedinica) u tabeli stavki. */
@@ -100,18 +100,53 @@ export function buildQuotePdfFileName(quote: QuoteWithItems): string {
   return `${customer}-ponuda-${number}.pdf`;
 }
 
-const COLUMN_WIDTHS_3 = {
-  name: 110,
-  net: 38,
-  gross: 38,
-} as const;
+type PdfTableLayout = {
+  colCount: number;
+  head: string[];
+  columnStyles: Record<string, Partial<Styles>>;
+};
 
-const COLUMN_WIDTHS_4 = {
-  name: 98,
-  unit: 12,
-  net: 38,
-  gross: 38,
-} as const;
+function pdfTableLayout(
+  showMeasureUnit: boolean,
+  showDiscount: boolean,
+): PdfTableLayout {
+  const head = ["Naziv artikla"];
+  const nameWidth = showDiscount ? 92 : showMeasureUnit ? 98 : 110;
+  const columnStyles: Record<string, Partial<Styles>> = {
+    0: { cellWidth: nameWidth, halign: "left" },
+  };
+  let i = 1;
+
+  if (showMeasureUnit) {
+    head.push("M.j.");
+    columnStyles[i] = { cellWidth: 12, halign: "center" };
+    i += 1;
+  }
+  if (showDiscount) {
+    head.push("Rabat");
+    columnStyles[i] = { cellWidth: 18, halign: "center" };
+    i += 1;
+  }
+
+  head.push("Bez PDV", "Sa PDV");
+  const priceWidth = showDiscount && showMeasureUnit ? 32 : 38;
+  columnStyles[i] = { cellWidth: priceWidth, halign: "right" };
+  columnStyles[i + 1] = { cellWidth: priceWidth, halign: "right" };
+
+  return { colCount: head.length, head, columnStyles };
+}
+
+function formatPdfDiscount(percent: number): string {
+  if (!Number.isFinite(percent) || percent === 0) return "—";
+  const rounded = Math.round(percent * 100) / 100;
+  const text = Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toLocaleString("sr-RS", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      });
+  return `${text} %`;
+}
 
 function pdfMeasureUnit(item: QuoteItemWithProduct): string {
   return item.measure_unit?.trim() || inferMeasureUnit(item.name, item.category);
@@ -188,10 +223,11 @@ function brandHeaderRow(
 function buildTableBody(
   items: QuoteItemWithProduct[],
   showMeasureUnit: boolean,
+  showDiscount: boolean,
   currency: string,
   colors: PdfThemeColors,
 ): RowInput[] {
-  const colCount = showMeasureUnit ? 4 : 3;
+  const colCount = 3 + (showMeasureUnit ? 1 : 0) + (showDiscount ? 1 : 0);
   const groups = groupQuoteItemsByBrand(items);
   const body: RowInput[] = [];
   let productStripe = false;
@@ -233,6 +269,20 @@ function buildTableBody(
       if (showMeasureUnit) {
         row.push({
           content: pdfMeasureUnit(item),
+          styles: {
+            fillColor,
+            fontSize: 6,
+            halign: "center",
+            valign: "middle",
+            cellPadding: { top: 1.5, right: 1, bottom: 1.5, left: 1 },
+            minCellHeight: 5,
+          },
+        });
+      }
+
+      if (showDiscount) {
+        row.push({
+          content: formatPdfDiscount(item.discount_percent),
           styles: {
             fillColor,
             fontSize: 6,
@@ -462,30 +512,21 @@ export async function generateQuotePDF(
   const tableStartY = await drawHeader(doc, quote, options, colors);
   const finalTotal = sumQuoteGross(quote.items);
   const showMeasureUnit = options.showMeasureUnit === true;
-
-  const head = showMeasureUnit
-    ? ["Naziv artikla", "M.j.", "Bez PDV", "Sa PDV"]
-    : ["Naziv artikla", "Bez PDV", "Sa PDV"];
-
-  const columnStyles: Record<string, Partial<Styles>> = showMeasureUnit
-    ? {
-        0: { cellWidth: COLUMN_WIDTHS_4.name, halign: "left" },
-        1: { cellWidth: COLUMN_WIDTHS_4.unit, halign: "center" },
-        2: { cellWidth: COLUMN_WIDTHS_4.net, halign: "right" },
-        3: { cellWidth: COLUMN_WIDTHS_4.gross, halign: "right" },
-      }
-    : {
-        0: { cellWidth: COLUMN_WIDTHS_3.name, halign: "left" },
-        1: { cellWidth: COLUMN_WIDTHS_3.net, halign: "right" },
-        2: { cellWidth: COLUMN_WIDTHS_3.gross, halign: "right" },
-      };
+  const showDiscount = options.showDiscount === true;
+  const layout = pdfTableLayout(showMeasureUnit, showDiscount);
 
   autoTable(doc, {
     startY: tableStartY,
     margin: { left: PAGE_MARGIN, right: PAGE_MARGIN, bottom: 14 },
     tableWidth: CONTENT_WIDTH,
-    head: [head],
-    body: buildTableBody(quote.items, showMeasureUnit, quote.currency, colors),
+    head: [layout.head],
+    body: buildTableBody(
+      quote.items,
+      showMeasureUnit,
+      showDiscount,
+      quote.currency,
+      colors,
+    ),
     theme: "plain",
     styles: {
       font: PDF_FONT,
@@ -509,7 +550,7 @@ export async function generateQuotePDF(
       halign: "center",
       minCellHeight: 6,
     },
-    columnStyles,
+    columnStyles: layout.columnStyles,
     didDrawPage: (data) => {
       setPdfFont(doc, "normal", 7);
       doc.setTextColor(...colors.muted);
