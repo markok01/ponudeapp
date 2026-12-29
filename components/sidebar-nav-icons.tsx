@@ -130,17 +130,6 @@ export function QuotesIcon({ playing }: NavIconProps) {
   );
 }
 
-export function NewQuoteIcon({ playing }: NavIconProps) {
-  return (
-    <Turn playing={playing} angle={90}>
-      <Svg>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 8v8M8 12h8" />
-      </Svg>
-    </Turn>
-  );
-}
-
 export function SettingsIcon({ playing }: NavIconProps) {
   return (
     <Turn playing={playing} angle={90}>

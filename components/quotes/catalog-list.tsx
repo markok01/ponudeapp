@@ -69,18 +69,17 @@ export const CatalogList = memo(function CatalogList({
     () => groupProductsByCategory(products.slice(0, shown), t("catalog.other")),
     [products, shown, t],
   );
-  const activeProduct = useMemo(
-    () => products.find((p) => p.id === activeProductId) ?? null,
-    [products, activeProductId],
-  );
 
   useEffect(() => {
     setCatalogPanelWidth(width);
   }, [width, setCatalogPanelWidth]);
 
+  // Pun naziv posle dugog pritiska stoji preko spiska i sam se skloni.
   useEffect(() => {
-    if (activeProduct) setPeekProduct(activeProduct);
-  }, [activeProduct]);
+    if (!peekProduct) return;
+    const timer = window.setTimeout(() => setPeekProduct(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [peekProduct]);
 
   // Klik dodaje najnovijom funkcijom, a redovi se ne crtaju iznova zbog nje.
   const selectRef = useRef(onSelect);
@@ -92,8 +91,7 @@ export const CatalogList = memo(function CatalogList({
   const select = useCallback((product: Product) => selectRef.current(product), []);
   const remove = useCallback((productId: number) => removeRef.current(productId), []);
 
-  // Traka sa nazivom pomeri redove pod prstom, pa klik posle dugog pritiska može
-  // da padne na drugi red. Zato ga preskače ceo spisak, a ne samo red koji je držan.
+  // Podizanje prsta posle dugog pritiska ne sme da doda proizvod.
   const longPressedRef = useRef(false);
   const peek = useCallback((product: Product) => {
     longPressedRef.current = true;
@@ -128,7 +126,7 @@ export const CatalogList = memo(function CatalogList({
   return (
     <div
       ref={ref}
-      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
       style={{ "--qw-cols": columns, fontSize: fontPx } as React.CSSProperties}
     >
       {isCompactCatalog ? (
@@ -144,6 +142,7 @@ export const CatalogList = memo(function CatalogList({
         aria-label={t("quotes.catalogTitle")}
         onTouchStartCapture={() => {
           longPressedRef.current = false;
+          setPeekProduct(null);
         }}
         onClickCapture={(event) => {
           if (!longPressedRef.current) return;

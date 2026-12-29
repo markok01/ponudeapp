@@ -444,7 +444,7 @@ export function ProductsHorecaTable({
     <div className="space-y-2">
       <CatalogTableShell
         onWidthChange={setContainerWidth}
-        maxHeightClass="max-h-[min(calc(100dvh-12rem),560px)] overflow-x-auto overflow-y-auto overscroll-contain max-md:max-h-[min(62dvh,calc(100dvh-10rem))] max-md:touch-pan-x md:max-h-[max(20rem,calc(100dvh-13rem))]"
+        maxHeightClass="max-h-[min(calc(100dvh-12rem),560px)] overflow-x-auto overflow-y-auto overscroll-contain max-md:max-h-[min(62dvh,calc(100dvh-10rem))] max-sm:[touch-action:pan-y_pinch-zoom] md:max-h-[max(20rem,calc(100dvh-13rem))]"
       >
         <RowGlide resetKey={productIdsKey}>
         <table

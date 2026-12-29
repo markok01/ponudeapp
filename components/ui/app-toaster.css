@@ -1,0 +1,150 @@
+/* Obaveštenje: tamna pločica široka koliko i tekst. Na telefonu stoji gore, da ne smeta spisku. */
+[data-sonner-toaster][data-sonner-toaster] {
+  font-family: inherit;
+}
+.app-toast.app-toast[data-sonner-toast] {
+  --tone: #ffffff;
+  right: 0;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  background: #18181b;
+  padding: 8px 14px 8px 8px;
+  box-shadow: 0 1px 2px rgba(20, 23, 31, 0.12), 0 16px 36px -14px rgba(20, 23, 31, 0.5);
+  color: #fff;
+  font-size: 14px;
+  line-height: 19px;
+}
+.dark .app-toast.app-toast[data-sonner-toast] {
+  background: #262a33;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 18px 40px -14px #000;
+}
+.app-toast.app-toast[data-sonner-toast][data-type="success"] {
+  --tone: #63d8ab;
+}
+.app-toast.app-toast[data-sonner-toast][data-type="error"] {
+  --tone: #ff8f99;
+}
+.app-toast.app-toast[data-sonner-toast][data-type="warning"] {
+  --tone: #ffc466;
+}
+.app-toast.app-toast[data-sonner-toast][data-type="info"] {
+  --tone: #a9c4ff;
+}
+.app-toast [data-icon] {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tone) 17%, transparent);
+  color: var(--tone);
+}
+.app-toast [data-icon] svg {
+  width: 17px;
+  height: 17px;
+}
+.app-toast [data-icon] path {
+  stroke-dasharray: 1;
+  animation: app-toast-draw 0.4s 0.12s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes app-toast-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.app-toast [data-content] {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+/* Bez ikone tekst sam drži razmak od ivice. */
+.app-toast > [data-content]:first-child,
+.app-toast > [data-close-button] + [data-content] {
+  padding-left: 6px;
+}
+.app-toast [data-title] {
+  font-weight: 500;
+}
+.app-toast [data-description] {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 13px;
+  line-height: 18px;
+}
+.app-toast.app-toast [data-button] {
+  position: relative;
+  height: 32px;
+  min-height: 0 !important;
+  flex-shrink: 0;
+  margin: 0 -6px 0 4px;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 12px;
+  color: #18181b;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+/* Prst dobija punih 44. */
+.app-toast [data-button]::after {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
+}
+.app-toast [data-button]:hover {
+  background: rgba(255, 255, 255, 0.86);
+}
+.app-toast [data-close-button] {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  order: 9;
+  place-items: center;
+  margin-right: -8px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.55);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.app-toast [data-close-button]:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.app-toast [data-button] ~ [data-close-button],
+.app-toast [data-close-button]:has(~ [data-button]) {
+  margin-left: 2px;
+}
+.app-toast:focus-visible,
+.app-toast :is([data-button], [data-close-button]):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .app-toast.app-toast[data-sonner-toast] {
+    left: 0;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+}
+@media (max-width: 600px) {
+  .app-toast.app-toast[data-sonner-toast] {
+    max-width: calc(100vw - 24px);
+  }
+  [data-sonner-toaster][data-sonner-toaster] {
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-toast [data-icon] path {
+    animation: none;
+  }
+}

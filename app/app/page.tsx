@@ -321,7 +321,7 @@ export default function AppHomePage() {
   return (
     <DashboardShell>
       <div className="mx-auto w-full max-w-[620px] pb-4 sm:pt-12">
-        <h1 className="flex min-h-11 items-center pr-24 text-[23px] font-semibold leading-tight tracking-[-0.03em] sm:pr-0 sm:text-[38px]">
+        <h1 className="flex min-h-11 items-center text-[23px] font-semibold leading-tight tracking-[-0.03em] sm:text-[38px]">
           {t("home.question")}
         </h1>
 
@@ -331,7 +331,7 @@ export default function AppHomePage() {
             setStarting(true);
             startQuote(customerName);
           }}
-          className="mt-4 rounded-[20px] bg-card p-2.5 ring-1 ring-border shadow-[var(--shadow-card)] sm:mt-6"
+          className="mt-4 rounded-xl bg-card p-2.5 ring-1 ring-border shadow-[var(--shadow-card)] sm:mt-6"
         >
           <div className="flex items-center gap-3 border-b border-border pb-2.5 pl-3">
             <Users className="h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.6} aria-hidden />

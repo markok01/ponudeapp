@@ -52,7 +52,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="dashboard-bg flex min-h-[100dvh] flex-col">
       <header className="sticky top-3 z-20 mt-3 px-3">
-        <div className="mx-auto flex w-full max-w-[1000px] items-center justify-between gap-3 rounded-[20px] border border-border bg-card p-[11px] shadow-[var(--shadow-card)]">
+        <div className="mx-auto flex w-full max-w-[1000px] items-center justify-between gap-3 rounded-xl border border-border bg-card p-[11px] shadow-[var(--shadow-card)]">
           <Link href="/" className="min-w-0">
             <AppLogo size="sm" appName={t("common.appName")} className="[&_p]:max-[480px]:hidden" />
           </Link>

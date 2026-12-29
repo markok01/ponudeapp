@@ -128,7 +128,7 @@ function SettingsView({ initial, isAdmin }: { initial: AppSettings; isAdmin: boo
             "xl:grid xl:grid-cols-[minmax(0,1fr)_340px] min-[87.5rem]:grid-cols-[minmax(0,1fr)_452px]",
         )}
       >
-        <div className="contents xl:flex xl:min-h-[660px] xl:rounded-[20px] xl:border xl:border-border xl:bg-card xl:shadow-[var(--shadow-card)]">
+        <div className="contents xl:flex xl:min-h-[660px] xl:rounded-xl xl:border xl:border-border xl:bg-card xl:shadow-[var(--shadow-card)]">
           <nav
             ref={navRef}
             aria-label={t("settings.sectionsLabel")}
@@ -151,7 +151,7 @@ function SettingsView({ initial, isAdmin }: { initial: AppSettings; isAdmin: boo
               </button>
             ))}
           </nav>
-          <div className="@container order-3 flex min-w-0 flex-1 flex-col rounded-[20px] border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:px-6 sm:py-5 xl:rounded-none xl:border-0 xl:bg-transparent xl:shadow-none">
+          <div className="@container order-3 flex min-w-0 flex-1 flex-col rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:px-6 sm:py-5 xl:rounded-none xl:border-0 xl:bg-transparent xl:shadow-none">
             <div key={active} className="set-body flex flex-1 flex-col">
               {active === "firma" ? (
                 <CompanySection

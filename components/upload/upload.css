@@ -8,7 +8,7 @@
 .up-panel {
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 12px;
   background: var(--card);
   box-shadow: var(--shadow-card);
 }
@@ -45,7 +45,7 @@
   align-items: center;
   justify-content: center;
   border: 1.5px dashed color-mix(in srgb, var(--foreground) 18%, transparent);
-  border-radius: 13px;
+  border-radius: 12px;
   padding: 32px 20px;
   text-align: center;
   transition: background-color 0.2s ease, border-color 0.2s ease;
@@ -137,7 +137,7 @@
   min-height: 60px;
   align-items: center;
   gap: 12px;
-  border-radius: 13px;
+  border-radius: 12px;
   background: var(--ui-fill);
   padding: 8px 8px 8px 12px;
 }

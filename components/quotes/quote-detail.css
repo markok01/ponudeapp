@@ -9,7 +9,7 @@
 .qd-panel {
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 12px;
   background: var(--card);
   padding: 7px;
   box-shadow: var(--shadow-card);
@@ -132,7 +132,7 @@
   gap: 4px;
   margin: auto auto 0;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 12px;
   background: var(--card);
   padding: 7px;
   box-shadow: 0 2px 4px rgba(20, 23, 31, 0.06), 0 22px 44px -14px rgba(20, 23, 31, 0.4);

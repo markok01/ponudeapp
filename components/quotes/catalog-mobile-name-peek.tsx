@@ -13,7 +13,7 @@ type CatalogMobileNamePeekProps = {
   currency?: Currency;
 };
 
-/** Puni naziv artikla na uskom ekranu — animirani trak iznad tabele. */
+/** Puni naziv artikla na uskom ekranu; stoji preko spiska i ne pomera redove. */
 export function CatalogMobileNamePeek({
   product,
   onDismiss,
@@ -28,13 +28,13 @@ export function CatalogMobileNamePeek({
           key="peek"
           role="status"
           aria-live="polite"
-          initial={{ opacity: 0, y: -12, height: 0 }}
-          animate={{ opacity: 1, y: 0, height: "auto" }}
-          exit={{ opacity: 0, y: -8, height: 0 }}
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
           transition={{ type: "spring", stiffness: 420, damping: 32 }}
-          className="overflow-hidden"
+          className="absolute inset-x-0 top-0 z-10"
         >
-          <div className="mb-2 rounded-xl bg-[var(--ui-fill)] px-3 py-2.5">
+          <div className="rounded-xl border border-border bg-card px-3 py-2.5 shadow-[var(--shadow-pop)]">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-[0.625rem] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -55,7 +55,7 @@ export function CatalogMobileNamePeek({
                 <button
                   type="button"
                   onClick={onDismiss}
-                  className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/10 active:scale-95"
+                  className="-m-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-foreground/10 active:scale-95"
                   aria-label={t("catalog.mobilePeekDismiss")}
                 >
                   <X className="h-4 w-4" />

@@ -49,7 +49,7 @@
 /* Sve što iskače: spiskovi i prozori. */
 .ui-pop {
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 12px;
   background: var(--card);
   color: var(--foreground);
   box-shadow: var(--shadow-pop);
@@ -236,7 +236,7 @@
   container-type: inline-size;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 12px;
   background: #fff;
   box-shadow: var(--shadow-card);
 }

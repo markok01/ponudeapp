@@ -70,7 +70,7 @@ export function PwaInstallBanner() {
   if (isPublicPath(pathname) || !visible) return null;
 
   return (
-    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 right-3 z-40 mx-auto max-w-lg no-print max-lg:bottom-[max(4.75rem,calc(var(--app-bottom-bar)+0.75rem))]">
+    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 right-3 z-40 mx-auto max-w-lg no-print max-lg:bottom-[max(1rem,calc(var(--app-bottom-bar)+var(--app-dock,0px)+0.75rem))]">
       <div className="flex items-start gap-3 ui-pop p-3 pl-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

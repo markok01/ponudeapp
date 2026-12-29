@@ -10,11 +10,9 @@ import {
   type Transition,
 } from "motion/react";
 import {
-  useEffect,
   useId,
   useRef,
   useState,
-  useSyncExternalStore,
   type ComponentType,
   type KeyboardEvent,
   type PointerEvent,
@@ -33,8 +31,6 @@ export type SidebarNavChild = {
   id: string;
   label: string;
   href?: string;
-  /** Ikona u donjoj traci na telefonu; bez nje se koristi ikona grupe. */
-  icon?: ComponentType<NavIconProps>;
 };
 
 export type SidebarNavItem = SidebarNavChild & {
@@ -76,8 +72,8 @@ export type SidebarNavProps = {
   folded?: boolean;
   defaultFolded?: boolean;
   onFoldedChange?: (folded: boolean) => void;
-  /** true = donja traka, false = bočni meni, bez vrednosti = prema širini ekrana. */
-  mobile?: boolean;
+  /** Telefon: isti meni sa većim redovima i slovima, a grupe su odmah otvorene. */
+  touch?: boolean;
   brand?: string;
   logo?: ReactNode;
   account?: SidebarNavAccount;
@@ -86,6 +82,7 @@ export type SidebarNavProps = {
 };
 
 const OPEN_WIDTH = 256;
+const TOUCH_WIDTH = 284;
 const FOLDED_WIDTH = 64;
 const EASE = [0.22, 1, 0.36, 1] as const;
 const GLIDE: Transition = { type: "spring", stiffness: 380, damping: 38, mass: 0.9 };
@@ -103,33 +100,10 @@ const DEFAULT_LABELS: SidebarNavLabels = {
 const FOCUS_RING =
   "outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--nav-ring)]";
 
-const PHONE_QUERY = "(max-width: 639.98px)";
-
-function subscribePhone(onChange: () => void) {
-  const mq = window.matchMedia(PHONE_QUERY);
-  mq.addEventListener("change", onChange);
-  return () => mq.removeEventListener("change", onChange);
-}
-
 export function SidebarNav(props: SidebarNavProps) {
-  const isPhone = useSyncExternalStore(
-    subscribePhone,
-    () => window.matchMedia(PHONE_QUERY).matches,
-    () => false,
-  );
-  const bar = props.mobile ?? isPhone;
-
   return (
     <MotionConfig reducedMotion="user">
-      {bar ? (
-        <BottomBar {...props} />
-      ) : (
-        <Rail
-          {...props}
-          // Pre hidratacije širina ekrana nije poznata, pa telefon ne sme da vidi bočni meni.
-          className={cn(props.mobile === undefined && "max-sm:hidden", props.className)}
-        />
-      )}
+      <Rail {...props} />
     </MotionConfig>
   );
 }
@@ -162,9 +136,9 @@ function RowAction({
   );
 }
 
-function moveFocus(event: KeyboardEvent<HTMLElement>, horizontal: boolean) {
-  const next = event.key === "ArrowDown" || (horizontal && event.key === "ArrowRight");
-  const prev = event.key === "ArrowUp" || (horizontal && event.key === "ArrowLeft");
+function moveFocus(event: KeyboardEvent<HTMLElement>) {
+  const next = event.key === "ArrowDown";
+  const prev = event.key === "ArrowUp";
   if (!next && !prev && event.key !== "Home" && event.key !== "End") return;
 
   const rows = Array.from(
@@ -220,7 +194,8 @@ function Rail({
   sections,
   value,
   onNavigate,
-  defaultOpen = [],
+  defaultOpen,
+  touch = false,
   folded: foldedProp,
   defaultFolded = false,
   onFoldedChange,
@@ -236,7 +211,15 @@ function Rail({
   const rootRef = useRef<HTMLDivElement>(null);
   const [foldedState, setFoldedState] = useState(defaultFolded);
   const folded = foldedProp ?? foldedState;
-  const [openGroups, setOpenGroups] = useState<string[]>(defaultOpen);
+  const [toggledGroups, setOpenGroups] = useState<string[] | null>(null);
+  const openGroups =
+    toggledGroups ??
+    (touch
+      ? sections.flatMap((s) => s.items.filter((item) => item.children).map((item) => item.id))
+      : (defaultOpen ?? []));
+  const openWidth = touch ? TOUCH_WIDTH : OPEN_WIDTH;
+  const size = touch ? 44 : 40;
+  const childHeight = touch ? 44 : 34;
   const [hovered, setHovered] = useState<string | null>(null);
   const [tip, setTip] = useState<{ id: string; y: number } | null>(null);
   const [gearHovered, setGearHovered] = useState(false);
@@ -270,11 +253,11 @@ function Rail({
   function selectGroup(id: string) {
     if (folded) {
       setFolded(false);
-      setOpenGroups((open) => (open.includes(id) ? open : [...open, id]));
+      setOpenGroups(openGroups.includes(id) ? openGroups : [...openGroups, id]);
       return;
     }
-    setOpenGroups((open) =>
-      open.includes(id) ? open.filter((g) => g !== id) : [...open, id],
+    setOpenGroups(
+      openGroups.includes(id) ? openGroups.filter((g) => g !== id) : [...openGroups, id],
     );
   }
 
@@ -306,15 +289,16 @@ function Rail({
       ref={rootRef}
       layoutRoot
       initial={false}
-      animate={{ width: folded ? FOLDED_WIDTH : OPEN_WIDTH }}
+      animate={{ width: folded ? FOLDED_WIDTH : openWidth }}
       transition={glide}
       className={cn("relative h-full text-[var(--nav-text)] dark:[color-scheme:dark]", className)}
       data-folded={folded}
     >
       <motion.div
         // `animate`, ne `whileInView`: i redovi dodati kasnije (nalog, odjava) nasleđuju "shown".
+        // Na telefonu ga izvlači prst, pa mora odmah da bude cela.
         initial="hidden"
-        animate={entered ? "shown" : "hidden"}
+        animate={touch || entered ? "shown" : "hidden"}
         onViewportEnter={() => setEntered(true)}
         viewport={{ once: true }}
         variants={{
@@ -324,12 +308,12 @@ function Rail({
             transition: { duration: 0.25, staggerChildren: 0.05, delayChildren: 0.05 },
           },
         }}
-        className="absolute inset-0 flex flex-col overflow-hidden rounded-[20px] bg-[var(--nav-bg)] p-3 shadow-[var(--nav-shadow)]"
+        className="absolute inset-0 flex flex-col overflow-hidden rounded-xl bg-[var(--nav-bg)] p-3 shadow-[var(--nav-shadow)]"
       >
         {/* Zaglavlje */}
         <motion.div variants={rise} className="relative z-10 shrink-0">
           <motion.div
-            className="flex h-10 items-center"
+            className={cn("flex items-center", touch ? "h-11" : "h-10")}
             initial="rest"
             animate="rest"
             whileHover="turn"
@@ -343,7 +327,10 @@ function Rail({
             </motion.span>
             <motion.span
               {...label(0)}
-              className="ml-2 truncate pr-11 text-[15px] font-semibold tracking-tight text-[var(--nav-strong)]"
+              className={cn(
+                "ml-2 truncate pr-11 font-semibold tracking-tight text-[var(--nav-strong)]",
+                touch ? "text-[17px]" : "text-[15px]",
+              )}
             >
               {brand}
             </motion.span>
@@ -359,13 +346,14 @@ function Rail({
         <motion.button
           type="button"
           initial={false}
-          animate={folded ? { x: 0, y: 44 } : { x: OPEN_WIDTH - 24 - 40, y: 0 }}
+          animate={folded ? { x: 0, y: 44 } : { x: openWidth - 24 - size, y: 0 }}
           transition={glide}
           onClick={() => setFolded(!folded)}
           aria-label={folded ? labels.expand : labels.fold}
           aria-expanded={!folded}
           className={cn(
-            "absolute left-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-xl text-[var(--nav-soft-3)] transition-colors hover:bg-[var(--nav-hover)] hover:text-[var(--nav-strong)]",
+            "absolute left-3 top-3 z-20 flex items-center justify-center rounded-xl text-[var(--nav-soft-3)] transition-colors hover:bg-[var(--nav-hover)] hover:text-[var(--nav-strong)]",
+            touch ? "h-11 w-11" : "h-10 w-10",
             FOCUS_RING,
           )}
         >
@@ -390,7 +378,7 @@ function Rail({
           <motion.nav
             layoutScroll
             aria-label={labels.nav}
-            onKeyDown={(event) => moveFocus(event, false)}
+            onKeyDown={moveFocus}
             onPointerLeave={leave}
             onBlur={leave}
             onScroll={() => setTip(null)}
@@ -402,7 +390,10 @@ function Rail({
                   <motion.div variants={rise} className="relative flex h-9 items-end pb-1.5">
                     <motion.span
                       {...label(firstOrder[sectionIndex])}
-                      className="whitespace-nowrap pl-3 text-[11px] font-medium text-[var(--nav-soft-4)]"
+                      className={cn(
+                        "whitespace-nowrap pl-3 font-medium text-[var(--nav-soft-4)]",
+                        touch ? "text-[12px]" : "text-[11px]",
+                      )}
                       aria-hidden
                     >
                       {section.title}
@@ -429,7 +420,7 @@ function Rail({
                     return (
                       <motion.li key={item.id} variants={rise}>
                         <div
-                          className="relative h-10"
+                          className={cn("relative", touch ? "h-11" : "h-10")}
                           onPointerEnter={(event: PointerEvent<HTMLDivElement>) => {
                             if (event.pointerType !== "touch") pointAt(item.id, event.currentTarget);
                           }}
@@ -469,7 +460,8 @@ function Rail({
                             aria-expanded={children ? expanded : undefined}
                             aria-controls={children ? panelId : undefined}
                             className={cn(
-                              "relative flex h-10 w-full items-center overflow-hidden rounded-xl text-left text-[13px] font-medium transition-colors",
+                              "relative flex w-full items-center overflow-hidden rounded-xl text-left font-medium transition-colors",
+                              touch ? "h-11 text-[15px]" : "h-10 text-[13px]",
                               active ? "text-[var(--nav-strong)]" : "text-[var(--nav-soft-1)] hover:text-[var(--nav-strong)]",
                               FOCUS_RING,
                             )}
@@ -534,20 +526,24 @@ function Rail({
                               {childIndex !== -1 ? (
                                 <motion.span
                                   initial={false}
-                                  animate={{ y: childIndex * 34 }}
+                                  animate={{ y: childIndex * childHeight }}
                                   transition={reduced ? INSTANT : PILL}
-                                  className="absolute left-[19px] top-[13px] h-4 w-[3px] rounded-full bg-[var(--nav-ink)]"
+                                  className={cn(
+                                    "absolute left-[19px] h-4 w-[3px] rounded-full bg-[var(--nav-ink)]",
+                                    touch ? "top-[18px]" : "top-[13px]",
+                                  )}
                                   aria-hidden
                                 />
                               ) : null}
                               {children.map((child) => (
-                                <li key={child.id} className="h-[34px]">
+                                <li key={child.id} style={{ height: childHeight }}>
                                   <RowAction
                                     href={child.href}
                                     onSelect={() => onNavigate?.(child.id)}
                                     aria-current={child.id === value ? "page" : undefined}
                                     className={cn(
-                                      "flex h-[34px] w-full items-center truncate whitespace-nowrap rounded-[10px] px-2 text-left text-[13px] transition-colors hover:text-[var(--nav-strong)]",
+                                      "flex h-full w-full items-center truncate whitespace-nowrap rounded-[10px] px-2 text-left transition-colors hover:text-[var(--nav-strong)]",
+                                      touch ? "text-[15px]" : "text-[13px]",
                                       child.id === value
                                         ? "font-medium text-[var(--nav-strong)]"
                                         : "text-[var(--nav-soft-2)]",
@@ -585,11 +581,17 @@ function Rail({
               className="flex h-10 min-w-0 flex-1 items-center gap-1 pl-1"
             >
               <span className="min-w-0 flex-1 leading-tight">
-                <span className="block truncate text-[13px] font-medium text-[var(--nav-strong)]">
+                <span className={cn(
+                    "block truncate font-medium text-[var(--nav-strong)]",
+                    touch ? "text-[14px]" : "text-[13px]",
+                  )}>
                   {account.name}
                 </span>
                 {account.email ? (
-                  <span className="block truncate text-[11px] text-[var(--nav-soft-3)]" title={account.email}>
+                  <span className={cn(
+                      "block truncate text-[var(--nav-soft-3)]",
+                      touch ? "text-[12px]" : "text-[11px]",
+                    )} title={account.email}>
                     {account.email}
                   </span>
                 ) : null}
@@ -602,7 +604,8 @@ function Rail({
                   onPointerLeave={() => setGearHovered(false)}
                   aria-label={labels.settings}
                   className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--nav-soft-3)] transition-colors hover:bg-[var(--nav-hover)] hover:text-[var(--nav-strong)]",
+                    "flex shrink-0 items-center justify-center rounded-xl text-[var(--nav-soft-3)] transition-colors hover:bg-[var(--nav-hover)] hover:text-[var(--nav-strong)]",
+                    touch ? "h-11 w-11" : "h-9 w-9",
                     FOCUS_RING,
                   )}
                 >
@@ -635,132 +638,6 @@ function Rail({
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </motion.div>
-  );
-}
-
-/* ─── Donja traka (telefon) ─── */
-
-function BottomBar({ sections, value, onNavigate, labels: labelsProp, className }: SidebarNavProps) {
-  const labels = { ...DEFAULT_LABELS, ...labelsProp };
-  const reduced = useReducedMotion() ?? false;
-  const uid = useId();
-  const scrollRef = useRef<HTMLElement>(null);
-  const [edges, setEdges] = useState({ start: false, end: false });
-
-  const pages = sections.flatMap((section) =>
-    section.items.flatMap((item) =>
-      item.children
-        ? item.children.map((child) => ({
-            ...child,
-            icon: child.icon ?? item.icon,
-            count: undefined as number | undefined,
-          }))
-        : [{ id: item.id, label: item.label, href: item.href, icon: item.icon, count: item.count }],
-    ),
-  );
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const measure = () => {
-      const start = el.scrollLeft > 4;
-      const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
-      setEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    if (el.firstElementChild) observer.observe(el.firstElementChild);
-    el.addEventListener("scroll", measure, { passive: true });
-    return () => {
-      observer.disconnect();
-      el.removeEventListener("scroll", measure);
-    };
-  }, []);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    const current = el?.querySelector<HTMLElement>("[aria-current=page]");
-    if (!el || !current) return;
-    const box = el.getBoundingClientRect();
-    const item = current.getBoundingClientRect();
-    el.scrollBy({
-      left: item.left + item.width / 2 - (box.left + box.width / 2),
-      behavior: reduced ? "auto" : "smooth",
-    });
-  }, [value, reduced]);
-
-  return (
-    <motion.div
-      layoutRoot
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.35, ease: EASE }}
-      className={cn(
-        "relative w-full bg-[var(--nav-bg)] pb-[env(safe-area-inset-bottom)] shadow-[var(--nav-bar-shadow)] dark:[color-scheme:dark]",
-        className,
-      )}
-    >
-      <LayoutGroup id={uid}>
-        <motion.nav
-          ref={scrollRef}
-          layoutScroll
-          aria-label={labels.nav}
-          onKeyDown={(event) => moveFocus(event, true)}
-          className="overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          <ul className="flex w-max min-w-full justify-between gap-0.5 px-2 py-1.5">
-            {pages.map((page) => {
-              const active = page.id === value;
-              const Icon = page.icon;
-              return (
-                <li key={page.id} className="relative">
-                  {active ? (
-                    <motion.span
-                      layoutId="active"
-                      className="absolute inset-0 bg-[var(--nav-active)]"
-                      style={{ borderRadius: 14 }}
-                      transition={PILL}
-                    />
-                  ) : null}
-                  <RowAction
-                    href={page.href}
-                    onSelect={() => onNavigate?.(page.id)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "relative flex h-[52px] min-w-[68px] flex-col items-center justify-center gap-1 whitespace-nowrap rounded-[14px] px-2.5 text-[11px] font-medium transition-colors",
-                      active ? "text-[var(--nav-strong)]" : "text-[var(--nav-soft-2)]",
-                      FOCUS_RING,
-                    )}
-                  >
-                    <span className="relative flex">
-                      <Icon playing={active && !reduced} />
-                      {page.count ? (
-                        <span className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-[var(--nav-ink)] px-1 text-center text-[9px] font-semibold leading-4 tabular-nums text-[var(--nav-ink-fg)]">
-                          {page.count > 99 ? "99+" : page.count}
-                        </span>
-                      ) : null}
-                    </span>
-                    {page.label}
-                  </RowAction>
-                </li>
-              );
-            })}
-          </ul>
-        </motion.nav>
-      </LayoutGroup>
-      {(["start", "end"] as const).map((side) => (
-        <span
-          key={side}
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-y-0 w-9 from-[var(--nav-bg)] to-transparent transition-opacity duration-200",
-            side === "start" ? "left-0 bg-gradient-to-r" : "right-0 bg-gradient-to-l",
-            edges[side] ? "opacity-100" : "opacity-0",
-          )}
-        />
-      ))}
     </motion.div>
   );
 }

@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -21,13 +22,13 @@ import {
   CustomersIcon,
   HomeIcon,
   LogoutIcon,
-  NewQuoteIcon,
   ProductsIcon,
   QuotesIcon,
   SettingsIcon,
   UploadIcon,
 } from "@/components/sidebar-nav-icons";
 import { forgetShared, sharedGet } from "@/lib/client-api";
+import { useMenuSwipe } from "@/hooks/use-menu-swipe";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import { forgetKeptDrafts } from "@/lib/quote-draft";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ import { cn } from "@/lib/utils";
 const FOLDED_KEY = "ponudeapp-nav-folded";
 const FOLDED_EVENT = "ponudeapp-nav-folded-change";
 const DESKTOP_QUERY = "(min-width: 1024px)";
+const PHONE_QUERY = "(max-width: 639.98px)";
 const LOGOUT_ID = "logout";
 
 const APP_ROOTS = [
@@ -48,7 +50,7 @@ const APP_ROOTS = [
 
 type NavMode = "none" | "pinned" | "drawer";
 
-/** Nova/izmena ponude: na računaru uvek sklopljen meni, na manjem ekranu fioka. */
+/** Nova/izmena ponude: na računaru uvek sklopljen meni, na manjem ekranu fioka. Na telefonu je fioka svuda. */
 function navMode(pathname: string): NavMode {
   if (pathname === "/quotes/new" || /^\/quotes\/[^/]+\/edit$/.test(pathname)) return "drawer";
   return APP_ROOTS.some((root) => pathname === root || pathname.startsWith(`${root}/`))
@@ -70,11 +72,16 @@ function subscribeFolded(onChange: () => void) {
   };
 }
 
-function subscribeDesktop(onChange: () => void) {
-  const mq = window.matchMedia(DESKTOP_QUERY);
-  mq.addEventListener("change", onChange);
-  return () => mq.removeEventListener("change", onChange);
+function watchQuery(query: string) {
+  return (onChange: () => void) => {
+    const mq = window.matchMedia(query);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  };
 }
+
+const subscribeDesktop = watchQuery(DESKTOP_QUERY);
+const subscribePhone = watchQuery(PHONE_QUERY);
 
 function readFolded() {
   try {
@@ -108,6 +115,11 @@ export function AppNavProvider({ children }: { children: React.ReactNode }) {
     subscribeDesktop,
     () => window.matchMedia(DESKTOP_QUERY).matches,
     () => true,
+  );
+  const isPhone = useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
   );
   const folded = useSyncExternalStore(subscribeFolded, readFolded, () => false);
   // Meni otvoren preko sadržaja važi samo za stranicu na kojoj je otvoren.
@@ -145,9 +157,11 @@ export function AppNavProvider({ children }: { children: React.ReactNode }) {
           mode={mode}
           pathname={pathname}
           rail={mode === "drawer" && isDesktop}
-          folded={mode === "drawer" ? isDesktop && !overlayOpen : isDesktop ? folded : !overlayOpen}
+          phone={isPhone}
+          folded={isPhone ? false : mode === "drawer" ? isDesktop && !overlayOpen : isDesktop ? folded : !overlayOpen}
           overlayOpen={overlayOpen}
           onFoldedChange={setFolded}
+          onOpen={openDrawer}
           onClose={closeOverlay}
         />
       )}
@@ -160,18 +174,22 @@ function AppNav({
   mode,
   pathname,
   rail,
+  phone,
   folded,
   overlayOpen,
   onFoldedChange,
+  onOpen,
   onClose,
 }: {
   mode: Exclude<NavMode, "none">;
   pathname: string;
   /** Stalno sklopljen; otvara se preko sadržaja i ne pamti se. */
   rail: boolean;
+  phone: boolean;
   folded: boolean;
   overlayOpen: boolean;
   onFoldedChange: (folded: boolean) => void;
+  onOpen: () => void;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -179,7 +197,10 @@ function AppNav({
   const [authEnabled, setAuthEnabled] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
   const [isStaff, setIsStaff] = useState(true);
-  const drawer = mode === "drawer" && !rail;
+  const drawer = phone || (mode === "drawer" && !rail);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
+  useMenuSwipe({ enabled: drawer, open: overlayOpen, panel: panelRef, shade: shadeRef, onOpen, onClose });
 
   useEffect(() => {
     let cancelled = false;
@@ -228,8 +249,8 @@ function AppNav({
             icon: QuotesIcon,
             note: t("nav.quotesNote"),
             children: [
-              { id: "/quotes", href: "/quotes", label: t("nav.allQuotes"), icon: QuotesIcon },
-              { id: "/quotes/new", href: "/quotes/new", label: t("nav.newQuote"), icon: NewQuoteIcon },
+              { id: "/quotes", href: "/quotes", label: t("nav.allQuotes"), },
+              { id: "/quotes/new", href: "/quotes/new", label: t("nav.newQuote"), },
             ],
           },
           {
@@ -308,29 +329,30 @@ function AppNav({
   return (
     <>
       <div
+        ref={shadeRef}
         aria-hidden
         className="app-overlay app-overlay-drawer fixed inset-0 z-30 bg-black/25 dark:bg-black/60"
         data-open={overlayOpen}
         onClick={onClose}
       />
       <div
+        ref={panelRef}
         className={cn(
           "app-sidebar fixed z-40",
           rail
             ? "inset-y-3 left-3 max-lg:hidden"
-            : drawer
-            ? "app-nav-drawer inset-y-3 left-3"
-            : "app-nav-pinned max-sm:inset-x-0 max-sm:bottom-0 sm:inset-y-3 sm:left-3",
+            : mode === "drawer"
+              ? "app-nav-drawer"
+              : "app-nav-pinned",
         )}
-        data-open={!drawer || overlayOpen}
+        data-open={overlayOpen}
         inert={drawer && !overlayOpen}
       >
         <SidebarNav
           sections={sections}
           value={activePage(pathname)}
           onNavigate={handleNavigate}
-          defaultOpen={[]}
-          mobile={drawer || rail ? false : undefined}
+          touch={phone}
           folded={folded}
           onFoldedChange={onFoldedChange}
           brand={t("common.appName")}

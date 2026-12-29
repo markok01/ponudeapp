@@ -1,7 +1,9 @@
 "use client";
 
-import { CalendarDays, Coins, Menu, StickyNote } from "lucide-react";
-import { useAppNav } from "@/components/layout/app-nav";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { CalendarDays, Coins, StickyNote } from "lucide-react";
+import { MenuButton } from "@/components/layout/menu-button";
 import { CustomerTitleField } from "@/components/quotes/customer-title-field";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { CurrencySelect } from "@/components/ui/currency-select";
@@ -42,20 +44,14 @@ export function QuoteWorkspaceMeta({
   setNote,
 }: QuoteWorkspaceMetaProps) {
   const t = useTranslations();
-  const { drawerOpen, openDrawer } = useAppNav();
+  /** Telefon: napomena je sklopljena u dugme dok ne zatreba. */
+  const [noteOpen, setNoteOpen] = useState(false);
+  const noteRef = useRef<HTMLInputElement>(null);
 
   return (
     <div className="relative z-20 shrink-0">
       <div className="flex items-center gap-2.5 lg:h-13 lg:pl-2">
-        <button
-          type="button"
-          onClick={openDrawer}
-          aria-expanded={drawerOpen}
-          aria-label={t("nav.openMenu")}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground lg:hidden"
-        >
-          <Menu className="h-4 w-4" aria-hidden />
-        </button>
+        <MenuButton className="lg:hidden" />
         <div className="flex min-w-0 flex-1 flex-col lg:flex-row lg:items-center lg:gap-2.5 lg:text-[30px] lg:leading-10 lg:tracking-[-0.03em]">
           <span className="shrink-0 text-[12px] font-medium leading-4 text-muted-foreground lg:text-[length:inherit] lg:leading-[inherit]">
             {prefix}
@@ -76,9 +72,12 @@ export function QuoteWorkspaceMeta({
       </div>
 
       <div className="qw-meta-fields mt-3 flex flex-wrap gap-1.5 lg:mt-2 lg:gap-2 lg:pl-2">
-        <div className="qw-chip">
-          <CalendarDays className="qw-chip__icon max-sm:hidden" aria-hidden />
-          <label htmlFor="valid-until" className="text-muted-foreground max-sm:sr-only">
+        <div className="qw-chip qw-chip--date" data-empty={!validUntil || undefined}>
+          <CalendarDays className="qw-chip__icon" aria-hidden />
+          <label
+            htmlFor="valid-until"
+            className={cn("text-muted-foreground", validUntil && "max-sm:sr-only")}
+          >
             {t("quotes.validUntil")}
           </label>
           <input
@@ -106,10 +105,32 @@ export function QuoteWorkspaceMeta({
           />
           <InfoHint side="bottom" text={t("help.currency")} label={t("help.aria")} />
         </div>
-        <label className="qw-chip min-w-40 flex-1 cursor-text lg:max-w-[26rem]">
+        <button
+          type="button"
+          aria-expanded={noteOpen}
+          aria-controls="quote-note"
+          aria-label={t("quotes.notePdf")}
+          onClick={() => {
+            // Odmah, da iPhone otvori tastaturu uz isti dodir.
+            flushSync(() => setNoteOpen(!noteOpen));
+            if (!noteOpen) noteRef.current?.focus();
+          }}
+          className="qw-chip qw-chip--icon sm:hidden!"
+          data-set={note.trim() ? true : undefined}
+        >
+          <StickyNote className="qw-chip__icon" aria-hidden />
+        </button>
+        <label
+          id="quote-note"
+          className={cn(
+            "qw-chip min-w-40 flex-1 cursor-text max-sm:basis-full lg:max-w-[26rem]",
+            !noteOpen && "max-sm:hidden!",
+          )}
+        >
           <StickyNote className="qw-chip__icon" aria-hidden />
           <input
             id="note"
+            ref={noteRef}
             aria-label={t("quotes.notePdf")}
             placeholder={t("quotes.noteInline")}
             value={note}

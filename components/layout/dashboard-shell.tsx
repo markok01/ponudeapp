@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useAppNav } from "@/components/layout/app-nav";
+import { MenuButton } from "@/components/layout/menu-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { BillingBanner } from "@/components/billing/billing-banner";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,7 @@ export function DashboardShell({
             {title || heading ? (
               <header className="app-header mb-4 sm:pl-2">
                 <div className="flex items-center gap-3 lg:min-h-13">
+                  <MenuButton className="sm:hidden" />
                   <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2.5 sm:text-[30px] sm:leading-10 sm:tracking-[-0.03em]">
                     {parent ? (
                       <Link
@@ -89,7 +91,7 @@ export function DashboardShell({
                   </div>
                 </div>
                 {description ? (
-                  <p className="print-description max-w-3xl text-[13px] leading-5 text-muted-foreground sm:text-sm">
+                  <p className="print-description max-w-3xl max-sm:mt-2 text-[13px] leading-5 text-muted-foreground sm:text-sm">
                     {description}
                   </p>
                 ) : null}
@@ -100,7 +102,8 @@ export function DashboardShell({
                 ) : null}
               </header>
             ) : isWorkspace ? null : (
-              <div className="absolute right-0 top-0 z-10 lg:top-1">
+              <div className="z-10 mb-3 flex items-center justify-between sm:absolute sm:right-0 sm:top-0 sm:mb-0 lg:top-1">
+                <MenuButton className="sm:hidden" />
                 <ThemeToggle />
               </div>
             )}

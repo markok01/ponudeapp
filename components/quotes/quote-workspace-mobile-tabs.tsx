@@ -49,7 +49,7 @@ export function QuoteWorkspaceMobileTabs({
         >
           <span className="truncate">{tab.label}</span>
           {tab.id === "quote" && quoteLineCount > 0 ? (
-            <span key={quoteLineCount} className="ui-tile h-[22px] min-w-[22px] px-1.5 text-[11px]">
+            <span key={quoteLineCount} className="ui-tile ui-tile--pop h-[22px] min-w-[22px] px-1.5 text-[11px]">
               {quoteLineCount}
             </span>
           ) : null}

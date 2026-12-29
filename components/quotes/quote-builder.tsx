@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { Columns3 } from "lucide-react";
+import { Columns3, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -150,6 +150,7 @@ export function QuoteBuilder({
   const [catalogCurrency, setCatalogCurrency] = useState<Currency>(DEFAULT_CURRENCY);
   const [lines, setLines] = useState<QuoteLineDraft[]>([]);
   const [activeProductId, setActiveProductId] = useState<number | null>(null);
+  const [spoken, setSpoken] = useState("");
   const [discountDraft, setDiscountDraft] = useState<Record<number, string>>({});
   const [search, setSearch] = useState("");
   const wanted = useSettledValue(search.trim());
@@ -364,11 +365,10 @@ export function QuoteBuilder({
 
   function addProduct(product: Product) {
     setActiveProductId(product.id);
-    if (inQuoteIds.has(product.id)) {
-      toast.info(t("quotes.alreadyInQuote"));
-      return;
-    }
-    toast.success(t("quotes.added"));
+    // Da je dodato vidi se na redu i na broju stavki; čitač ekrana to dobija kao tekst.
+    const already = inQuoteIds.has(product.id);
+    setSpoken(`${t(already ? "quotes.alreadyInQuote" : "quotes.added")}: ${product.name}`);
+    if (already) return;
     setLines((prev) =>
       prev.some((l) => l.product.id === product.id)
         ? prev
@@ -463,8 +463,12 @@ export function QuoteBuilder({
     const line = lines[index];
     removeLine(productId);
     setActiveProductId((active) => (active === productId ? null : active));
+    setSpoken(`${t("quotes.removedFromQuote")}: ${line.product.name}`);
+    // Bez rabata nema šta da se izgubi: proizvod se vraća istim dodirom.
+    if (!line.discount_percent) return;
     toast.message(t("quotes.removedFromQuote"), {
       description: line.product.name,
+      duration: 6000,
       action: {
         label: t("common.undo"),
         onClick: () =>
@@ -559,6 +563,9 @@ export function QuoteBuilder({
 
   return (
     <QuoteWorkspaceLayoutProvider>
+      <p role="status" className="sr-only">
+        {spoken}
+      </p>
       <QuoteBuilderWorkspace
         saveButton={
           <SaveQuoteButton mode={mode} saveQuote={saveQuote} openSaved={openSaved} />
@@ -692,6 +699,8 @@ function QuoteBuilderWorkspace({
   const { isCompactCatalog } = useQuoteWorkspaceLayout();
   const [mobilePanel, setMobilePanel] = useState<QuoteWorkspaceMobileTab>("catalog");
   const [columnsOpen, setColumnsOpen] = useState(false);
+  /** Telefon: brend i kolone su sklopljeni, da spisak dobije mesto. */
+  const [toolsOpen, setToolsOpen] = useState(false);
 
   const brandSelect =
     catalogCategories.length > 0 ? (
@@ -769,14 +778,29 @@ function QuoteBuilderWorkspace({
                 <RowHeightHandle />
               </div>
             </div>
-            <SearchInput
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("catalog.searchPlaceholder")}
-            />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <SearchInput
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("catalog.searchPlaceholder")}
+                className="min-w-0 flex-1"
+              />
+              <button
+                type="button"
+                aria-expanded={toolsOpen}
+                aria-label={t("catalog.filters")}
+                onClick={() => setToolsOpen((open) => !open)}
+                className="qw-pill qw-pill--icon sm:hidden!"
+                data-set={category !== "all" || undefined}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
             {isCompactCatalog ? (
               <>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div
+                  className={cn("flex shrink-0 items-center gap-1.5", !toolsOpen && "max-sm:hidden")}
+                >
                   {brandSelect}
                   <button
                     type="button"
@@ -791,7 +815,11 @@ function QuoteBuilderWorkspace({
                     {t("common.productsCount", { count: catalogTotal })}
                   </span>
                 </div>
-                {columnsOpen ? <CatalogMobileToolbar /> : null}
+                {columnsOpen ? (
+                  <div className={cn("shrink-0", !toolsOpen && "max-sm:hidden")}>
+                    <CatalogMobileToolbar />
+                  </div>
+                ) : null}
               </>
             ) : null}
             {loading && !allProducts.length ? (
