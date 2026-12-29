@@ -1,7 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   Select,
   SelectContent,
@@ -45,20 +44,17 @@ export function CatalogFilters({
           : "flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
       }
     >
-      <div className="relative min-w-0 flex-1 sm:max-w-xs">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          placeholder={t("catalog.searchPlaceholder")}
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          className={compact ? "h-9 pl-9 text-base sm:text-sm" : "h-10 pl-9"}
-        />
-      </div>
+      <SearchInput
+        compact={compact}
+        placeholder={t("catalog.searchPlaceholder")}
+        value={search}
+        onChange={(e) => onSearchChange(e.target.value)}
+        wrapperClassName={compact ? "w-full" : "w-full sm:w-auto sm:max-w-md sm:flex-1"}
+      />
       {categories.length > 0 ? (
         <Select value={category} onValueChange={onCategoryChange}>
           <SelectTrigger
-            className={compact ? "h-9 w-full text-base sm:text-sm" : "h-10 w-full sm:w-[180px]"}
+            className={compact ? "h-9 w-full text-base sm:text-sm" : "h-11 w-full sm:w-[180px]"}
           >
             <SelectValue placeholder={t("catalog.allBrands")} />
           </SelectTrigger>

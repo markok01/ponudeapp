@@ -16,6 +16,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import type { Customer } from "@/types";
@@ -125,11 +126,11 @@ export function CustomersPanel() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Input
+        <SearchInput
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("customers.search")}
-          className="sm:max-w-xs"
+          wrapperClassName="w-full sm:max-w-md sm:flex-1"
         />
         <Button onClick={openCreate}>
           <Plus className="h-4 w-4" />
