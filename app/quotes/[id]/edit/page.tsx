@@ -15,8 +15,7 @@ export default function EditQuotePage() {
   const t = useTranslations();
   const params = useParams<{ id: string }>();
   const quoteId = Number(params.id);
-  const [quoteLabel, setQuoteLabel] = useState("");
-  const [locked, setLocked] = useState(false);
+  const [quote, setQuote] = useState<QuoteWithItems | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -25,8 +24,7 @@ export default function EditQuotePage() {
         const res = await fetch(`/api/quotes/${params.id}`);
         const data = (await res.json()) as QuoteWithItems;
         if (res.ok) {
-          setQuoteLabel(getQuoteLabel(data));
-          setLocked(isQuoteLocked(data.status));
+          setQuote(data);
         }
       } catch {
         /* builder handles errors */
@@ -37,32 +35,25 @@ export default function EditQuotePage() {
     if (params.id) void load();
   }, [params.id]);
 
+  const quoteLabel = quote ? getQuoteLabel(quote) : "";
+  const locked = quote ? isQuoteLocked(quote.status) : false;
+
   return (
     <DashboardShell
-      variant="workspace"
-      title={
-        quoteLabel
-          ? t("quotes.editQuoteFor", { label: quoteLabel })
-          : t("quotes.editQuote")
-      }
-      description={locked ? t("quotes.lockedEdit") : t("quotes.editItemsHint")}
-      breadcrumbs={[
-        { label: t("quotes.title"), href: "/quotes" },
-        ...(quoteLabel
-          ? [{ label: quoteLabel, href: `/quotes/${params.id}` }]
-          : []),
-        { label: t("common.edit") },
-      ]}
+      {...(locked
+        ? {
+            title: t("quotes.editQuoteFor", { label: quoteLabel }),
+            description: t("quotes.lockedEdit"),
+            parent: { label: t("quotes.title"), href: "/quotes" },
+          }
+        : { variant: "workspace" as const })}
     >
       {!ready ? null : locked ? (
-        <div className="mx-auto max-w-lg space-y-3 py-10 text-center">
-          <p className="text-sm text-muted-foreground">{t("quotes.lockedEdit")}</p>
-          <Button asChild variant="outline">
-            <Link href={`/quotes/${params.id}`}>{t("quotes.detailTitle")}</Link>
-          </Button>
-        </div>
+        <Button asChild variant="outline" className="sm:ml-2">
+          <Link href={`/quotes/${params.id}`}>{t("quotes.detailTitle")}</Link>
+        </Button>
       ) : (
-        <QuoteBuilder mode="edit" quoteId={quoteId} />
+        <QuoteBuilder mode="edit" quoteId={quoteId} quoteLabel={quoteLabel} loaded={quote} />
       )}
     </DashboardShell>
   );

@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { errorText } from "@/lib/client-api";
 import { AppLogo } from "@/components/brand/app-logo";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { SendButton } from "@/components/ui/action-buttons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,12 +16,9 @@ import { useTranslations } from "@/lib/i18n/locale-provider";
 export default function ForgotPasswordPage() {
   const t = useTranslations();
   const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
+  async function submit() {
     try {
       const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
@@ -30,12 +27,9 @@ export default function ForgotPasswordPage() {
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? t("common.error"));
-      setSent(true);
-      toast.success(t("auth.forgotSent"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("common.error"));
-    } finally {
-      setLoading(false);
+      toast.error(errorText(error, t("common.error")));
+      throw error;
     }
   }
 
@@ -43,16 +37,18 @@ export default function ForgotPasswordPage() {
     <AuthPageChrome>
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
         <Card>
-          <CardHeader>
-            <AppLogo size="md" appName={t("common.appName")} />
-            <CardTitle className="pt-4">{t("auth.forgotTitle")}</CardTitle>
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 flex justify-center">
+              <AppLogo size="lg" showWordmark={false} />
+            </div>
+            <CardTitle className="text-[26px] tracking-[-0.03em]">{t("auth.forgotTitle")}</CardTitle>
             <CardDescription>{t("auth.forgotSubtitle")}</CardDescription>
           </CardHeader>
           <CardContent>
             {sent ? (
               <p className="text-sm text-muted-foreground">{t("auth.forgotSent")}</p>
             ) : (
-              <form onSubmit={(e) => void submit(e)} className="space-y-4">
+              <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="email">{t("auth.email")}</Label>
                   <Input
@@ -65,10 +61,13 @@ export default function ForgotPasswordPage() {
                     placeholder={t("auth.emailPlaceholder")}
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {t("auth.forgotSend")}
-                </Button>
+                <SendButton
+                  type="submit"
+                  width={400}
+                  label={t("auth.forgotSend")}
+                  onSend={submit}
+                  onSuccess={() => window.setTimeout(() => setSent(true), 1200)}
+                />
               </form>
             )}
             <p className="mt-4 text-center text-xs">

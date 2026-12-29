@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StatusMark } from "@/components/ui/status-mark";
 
 interface CatalogPaginationProps {
   page: number;
@@ -42,11 +43,10 @@ export function CatalogPagination({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             disabled={loading}
             onClick={onLoadMore}
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {loading ? <StatusMark status="running" size={16} /> : null}
             Učitaj još
           </Button>
         ) : null}
@@ -63,7 +63,6 @@ export function CatalogPagination({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={loading || page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
@@ -76,7 +75,6 @@ export function CatalogPagination({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={loading || page >= totalPages}
           onClick={() => onPageChange(page + 1)}
         >

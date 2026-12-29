@@ -4,6 +4,7 @@ import { CreditCard } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { sharedGet } from "@/lib/client-api";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 
 type BillingStatus = {
@@ -19,10 +20,9 @@ export function BillingBanner() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/billing/status", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: BillingStatus | null) => {
-        if (cancelled || !data) return;
+    sharedGet<BillingStatus>("/api/billing/status")
+      .then(({ ok, data }) => {
+        if (cancelled || !ok || !data) return;
         setBlocked(Boolean(data.writeBlocked));
         setReason(data.blockReason ?? null);
       })
@@ -42,7 +42,7 @@ export function BillingBanner() {
         : t("billing.trialExpired");
 
   return (
-    <div className="mb-4 flex flex-col gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-950 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">
+    <div className="ui-warn mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <p className="flex items-start gap-2">
         <CreditCard className="mt-0.5 h-4 w-4 shrink-0" />
         {message}

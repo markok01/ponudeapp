@@ -1,11 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/client-api";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { StatusMark } from "@/components/ui/status-mark";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import type { OrgPlan, OrgStatus } from "@/services/organizations";
 
@@ -47,7 +57,7 @@ export default function InternalAdminClient() {
   useEffect(() => {
     void load()
       .catch((error) => {
-        toast.error(error instanceof Error ? error.message : t("internal.loadFailed"));
+        toast.error(errorText(error, t("internal.loadFailed")));
       })
       .finally(() => setLoading(false));
   }, [load, t]);
@@ -65,27 +75,30 @@ export default function InternalAdminClient() {
       if (!res.ok) throw new Error(data.error ?? t("internal.actionFailed"));
       toast.success(status === "suspended" ? t("internal.suspended") : t("internal.activated"));
       await load();
+      // Suspenziju zatvara prozor sam, kad pokaže da je gotovo.
+      if (status === "active") setPending(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("internal.actionFailed"));
+      toast.error(errorText(error, t("internal.actionFailed")));
+      if (status === "suspended") throw error;
+      setPending(null);
     } finally {
       setBusy(false);
-      setPending(null);
     }
   }
 
   return (
-    <div className="dashboard-bg min-h-[100dvh] px-4 py-8 sm:px-8">
-      <div className="mx-auto max-w-5xl space-y-4">
-        <div className="flex items-start justify-between gap-4">
+    <div className="dashboard-bg min-h-[100dvh] p-3">
+      <div className="mx-auto max-w-6xl space-y-3">
+        <div className="flex items-start justify-between gap-3 pl-2">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{t("internal.title")}</h1>
+            <h1 className="text-[23px] font-semibold leading-10 tracking-[-0.03em] sm:text-[30px]">{t("internal.title")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{t("internal.subtitle")}</p>
           </div>
           <ThemeToggle />
         </div>
         {loading ? (
           <div className="flex min-h-[40vh] items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <StatusMark status="running" size={24} className="text-muted-foreground" />
           </div>
         ) : forbidden ? (
           <p className="text-sm text-muted-foreground">{t("internal.forbidden")}</p>
@@ -95,38 +108,37 @@ export default function InternalAdminClient() {
             {orgs.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("internal.empty")}</p>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="border-b border-border bg-muted/40">
-                    <tr>
-                      <th className="px-3 py-2 font-medium">{t("internal.org")}</th>
-                      <th className="px-3 py-2 font-medium">{t("internal.plan")}</th>
-                      <th className="px-3 py-2 font-medium">{t("internal.status")}</th>
-                      <th className="px-3 py-2 font-medium">{t("internal.users")}</th>
-                      <th className="px-3 py-2 font-medium">{t("internal.trialEnds")}</th>
-                      <th className="px-3 py-2" />
-                    </tr>
-                  </thead>
-                  <tbody>
+              <Card className="p-2">
+                <Table className="min-w-[640px]">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("internal.org")}</TableHead>
+                      <TableHead>{t("internal.plan")}</TableHead>
+                      <TableHead>{t("internal.status")}</TableHead>
+                      <TableHead>{t("internal.users")}</TableHead>
+                      <TableHead>{t("internal.trialEnds")}</TableHead>
+                      <TableHead />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {orgs.map((org) => (
-                      <tr key={org.id} className="border-b border-border last:border-0">
-                        <td className="px-3 py-2">
+                      <TableRow key={org.id}>
+                        <TableCell>
                           <div className="font-medium">{org.name}</div>
                           <div className="text-xs text-muted-foreground">
                             #{org.id} · {org.slug}
                           </div>
-                        </td>
-                        <td className="px-3 py-2">{org.plan}</td>
-                        <td className="px-3 py-2">{org.status}</td>
-                        <td className="px-3 py-2">{org.user_count}</td>
-                        <td className="px-3 py-2 text-muted-foreground">
+                        </TableCell>
+                        <TableCell>{org.plan}</TableCell>
+                        <TableCell>{org.status}</TableCell>
+                        <TableCell>{org.user_count}</TableCell>
+                        <TableCell className="text-muted-foreground">
                           {org.trial_ends_at ? org.trial_ends_at.slice(0, 10) : "—"}
-                        </td>
-                        <td className="px-3 py-2 text-right">
+                        </TableCell>
+                        <TableCell className="text-right">
                           {org.status === "suspended" ? (
                             <Button
                               type="button"
-                              size="sm"
                               variant="outline"
                               disabled={busy}
                               onClick={() => setPending(org)}
@@ -136,7 +148,6 @@ export default function InternalAdminClient() {
                           ) : (
                             <Button
                               type="button"
-                              size="sm"
                               variant="destructive"
                               disabled={busy}
                               onClick={() => setPending(org)}
@@ -144,12 +155,12 @@ export default function InternalAdminClient() {
                               {t("internal.suspend")}
                             </Button>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </TableBody>
+                </Table>
+              </Card>
             )}
           </>
         )}
@@ -168,9 +179,11 @@ export default function InternalAdminClient() {
         description={pending ? `${pending.name} (#${pending.id})` : ""}
         destructive={pending?.status !== "suspended"}
         loading={busy}
+        holdLabel={t("buttons.holdSuspend")}
+        doneLabel={t("buttons.suspended")}
         onConfirm={() => {
           if (!pending) return;
-          void applyStatus(
+          return applyStatus(
             pending,
             pending.status === "suspended" ? "active" : "suspended",
           );

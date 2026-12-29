@@ -1,8 +1,7 @@
 import { execute, query, type RowDataPacket } from "@/lib/db";
 import { isResendConfigured, sendEmail } from "@/lib/email";
-import { checkPdfConverterHealth, isPdfConverterUrlConfigured } from "@/services/pdf-converter-client";
 
-export type HealthCheckName = "database" | "pdf_converter";
+export type HealthCheckName = "database";
 
 interface HealthStateRow extends RowDataPacket {
   check_name: string;
@@ -25,7 +24,7 @@ export interface WatchdogResult {
 
 const ALERT_COOLDOWN_MS = 30 * 60 * 1000;
 const FAIL_STREAK_BEFORE_ALERT = 2;
-/** Privremeno isključeno — Render sleep lažno pali PDF converter alarm. */
+/** Isključeno dok se ne podesi kome alarm stiže. */
 const HEALTH_ALERTS_ENABLED = false;
 
 export async function ensureHealthAlertSchema(): Promise<void> {
@@ -53,28 +52,6 @@ export async function probeDatabase(): Promise<ProbeResult> {
         ? String((error as { code: unknown }).code)
         : "query_failed";
     return { name: "database", ok: false, message: `Baza ne odgovara (${code})` };
-  }
-}
-
-export async function probePdfConverter(): Promise<ProbeResult | null> {
-  if (!isPdfConverterUrlConfigured()) return null;
-  try {
-    const health = await checkPdfConverterHealth();
-    if (health) {
-      return {
-        name: "pdf_converter",
-        ok: true,
-        message: `ok v${health.version ?? "?"}`,
-      };
-    }
-    return {
-      name: "pdf_converter",
-      ok: false,
-      message: "PDF converter ne odgovara (unreachable)",
-    };
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "error";
-    return { name: "pdf_converter", ok: false, message: msg.slice(0, 200) };
   }
 }
 
@@ -181,13 +158,11 @@ function canAlert(lastAlertAt: Date | null | undefined): boolean {
   return Date.now() - new Date(lastAlertAt).getTime() >= ALERT_COOLDOWN_MS;
 }
 
-/** Provera baze + PDF converter; šalje mail/Slack pri padu (sa cooldown) i oporavku. */
+/** Provera baze; šalje mail/Slack pri padu (sa cooldown) i oporavku. */
 export async function runHealthWatchdog(): Promise<WatchdogResult> {
   await ensureHealthAlertSchema();
 
   const probes: ProbeResult[] = [await probeDatabase()];
-  const pdf = await probePdfConverter();
-  if (pdf) probes.push(pdf);
 
   const alertsSent: string[] = [];
   const recoveriesSent: string[] = [];

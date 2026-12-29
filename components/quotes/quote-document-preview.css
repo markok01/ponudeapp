@@ -1,0 +1,154 @@
+/* Prozor za preuzimanje: list ponude koji se menja dok se uključuju kolone. */
+
+.qx-well {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ui-fill) 75%, var(--border));
+  padding: 12px;
+  outline: none;
+}
+.qx-well:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--foreground);
+}
+.qp-frame.qx-sheet {
+  width: 100%;
+  max-width: none;
+  height: auto;
+  border: 0;
+  border-radius: 8px;
+  box-shadow:
+    0 1px 3px rgba(20, 23, 31, 0.12),
+    0 18px 36px -22px rgba(20, 23, 31, 0.35);
+}
+.qp-paper.qx-paper {
+  aspect-ratio: auto;
+}
+@container (max-width: 330px) {
+  .qp-paper.qx-paper {
+    padding: 2.6em 1.6em;
+  }
+}
+.qx-paper td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.qx-paper :is(th, .qx-mid) {
+  text-align: center;
+}
+.qx-paper tbody tr:not(:first-child) {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+/* ─── Excel ─── */
+
+.qp-paper.qx-excel {
+  aspect-ratio: auto;
+  overflow-x: auto;
+  padding: 0;
+  font-size: max(1.8cqw, 7.5px);
+}
+.qx-excel table {
+  width: 100%;
+}
+.qx-excel td {
+  border: 1px solid #e2e8f0;
+  padding: 0.55em 0.6em;
+}
+.qx-excel .qx-left {
+  text-align: left;
+}
+.qx-excel .qx-name {
+  min-width: 11em;
+  white-space: normal;
+}
+.qx-excel .qx-letters th {
+  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  padding: 0.3em;
+  color: #64748b;
+  text-align: center;
+}
+
+/* ─── Upravo uključeni deo kratko zasvetli ─── */
+
+@keyframes qx-flash {
+  from,
+  40% {
+    background-color: #ffefb0;
+    color: #0f172a;
+  }
+}
+.qx-flash,
+.qx-total[data-flash] {
+  animation: qx-flash 1.6s ease-out;
+}
+
+/* ─── Raspored prozora ─── */
+
+.qx {
+  display: flex;
+  max-height: calc(100dvh - 1.5rem);
+  flex-direction: column;
+}
+.qx .qx-well {
+  flex: 0 1 auto;
+  max-height: 340px;
+  min-height: 120px;
+}
+.qx-options {
+  display: grid;
+  flex-shrink: 0;
+  gap: 2px;
+  margin-inline: -4px;
+}
+.qx-option {
+  display: flex;
+  min-height: 56px;
+  cursor: pointer;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  padding: 4px 8px 4px 12px;
+  transition: background-color 0.15s ease;
+}
+@media (hover: hover) {
+  .qx-option:hover {
+    background: var(--ui-fill);
+  }
+}
+.qx-foot {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+@media (max-height: 520px) {
+  .qx {
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 860px) {
+  .qx {
+    display: grid;
+    grid-template: auto auto 1fr / minmax(0, 1fr) 316px;
+    column-gap: 20px;
+    row-gap: 16px;
+  }
+  .qx .qx-well {
+    grid-row: 1 / -1;
+    height: min(520px, calc(100dvh - 5rem));
+    max-height: none;
+    padding: 22px 26px;
+  }
+  .qx-head,
+  .qx-options,
+  .qx-foot {
+    grid-column: 2;
+  }
+  .qx-foot {
+    align-self: end;
+  }
+}

@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import type { NextRequest } from "next/server";
 import { getAppUrl } from "@/lib/app-url";
 import { safeNextPath } from "@/lib/safe-next-path";
+import { SIGNUP_OPEN } from "@/lib/signup";
 
 export const GOOGLE_OAUTH_STATE_COOKIE = "ponudeapp_oauth_g";
 export const GOOGLE_PENDING_COOKIE = "ponudeapp_oauth_gp";
@@ -15,6 +16,7 @@ export function isGoogleOAuthConfigured(): boolean {
 }
 
 export function isGoogleSignupEnabled(): boolean {
+  if (!SIGNUP_OPEN) return false;
   const raw = process.env.GOOGLE_SIGNUP?.trim()?.toLowerCase();
   if (raw === "0" || raw === "false" || raw === "off") return false;
   return true;

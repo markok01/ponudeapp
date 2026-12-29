@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, History, Loader2, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronUp, History, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/client-api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { StatusMark } from "@/components/ui/status-mark";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import type { PriceListRecord } from "@/types";
 import { formatDate } from "@/utils/format";
@@ -54,7 +56,6 @@ function HistoryRow({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           className={cn("shrink-0", compact ? "h-8 px-2 text-xs" : "w-full sm:w-auto")}
           aria-label={t("upload.rollback")}
           title={t("upload.rollback")}
@@ -106,10 +107,10 @@ export function ImportHistoryPanel() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       toast.success(data.message ?? t("upload.rollbackSuccess"));
-      setRollbackId(null);
       void load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("upload.rollbackFailed"));
+      toast.error(errorText(error, t("upload.rollbackFailed")));
+      throw error;
     } finally {
       setRollingBack(false);
     }
@@ -134,8 +135,7 @@ export function ImportHistoryPanel() {
         <CardContent className="px-4 pb-3 pt-0 sm:px-6 sm:pb-4">
           {loading ? (
             <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {t("common.loading")}
+              <StatusMark status="running" size={14} label={t("common.loading")} />
             </div>
           ) : records.length === 0 ? (
             <p className="py-1 text-xs text-muted-foreground">{t("upload.noHistory")}</p>
@@ -161,7 +161,6 @@ export function ImportHistoryPanel() {
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
                   className="mt-2 h-8 w-full text-xs text-muted-foreground"
                   onClick={() => setExpanded((v) => !v)}
                 >
@@ -190,10 +189,11 @@ export function ImportHistoryPanel() {
         description={
           rollbackRecord ? t("upload.rollbackBody", { name: rollbackRecord.name }) : null
         }
-        confirmLabel={t("upload.rollbackConfirm")}
+        holdLabel={t("buttons.holdRestore")}
+        doneLabel={t("buttons.restored")}
         destructive
         loading={rollingBack}
-        onConfirm={() => void confirmRollback()}
+        onConfirm={confirmRollback}
       />
     </>
   );

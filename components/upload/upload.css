@@ -1,0 +1,318 @@
+/* Uvoz cenovnika: levo fajl i šta se menja, desno kuda ide. */
+
+.up {
+  display: grid;
+  align-items: start;
+  gap: 12px;
+}
+.up-panel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+.up-main {
+  display: flex;
+  min-height: 420px;
+  flex-direction: column;
+  padding: 7px;
+}
+.up-side {
+  padding: 19px;
+}
+@media (min-width: 1024px) {
+  .up {
+    grid-template-columns: minmax(0, 1fr) 348px;
+    align-items: stretch;
+  }
+  .up-main {
+    min-height: calc(100dvh - 7rem);
+  }
+  .up-side {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+/* ─── Mesto za fajl ─── */
+
+.up-drop {
+  display: flex;
+  flex: 1;
+  cursor: pointer;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed color-mix(in srgb, var(--foreground) 18%, transparent);
+  border-radius: 13px;
+  padding: 32px 20px;
+  text-align: center;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.up-drop:is(:hover, [data-over]),
+.up-drop:has(:focus-visible) {
+  border-color: var(--foreground);
+  background: color-mix(in srgb, var(--ui-fill) 60%, transparent);
+}
+.up-drop:has(:focus-visible) .up-drop__button {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+.up-drop__button {
+  display: inline-flex;
+  height: 44px;
+  align-items: center;
+  border-radius: 12px;
+  background: var(--primary);
+  padding: 0 20px;
+  color: var(--primary-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Dva lista papira koja se rašire kad fajl priđe. */
+.up-sheets {
+  position: relative;
+  width: 132px;
+  height: 104px;
+}
+.up-sheet {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  display: flex;
+  width: 72px;
+  height: 92px;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid rgba(24, 24, 27, 0.12);
+  border-radius: 9px;
+  background: #fff;
+  padding: 11px 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 10px 22px -8px rgba(0, 0, 0, 0.22);
+  transform-origin: 50% 100%;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.up-sheet i {
+  height: 3px;
+  border-radius: 2px;
+  background: #e4e4e7;
+}
+.up-sheet i:nth-child(2) {
+  width: 70%;
+}
+.up-sheet b {
+  align-self: flex-start;
+  margin-top: auto;
+  border-radius: 5px;
+  background: #18181b;
+  padding: 3px 6px;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+.up-sheet--a {
+  transform: translateX(-72%) rotate(-7deg);
+}
+.up-sheet--b {
+  transform: translateX(-28%) rotate(6deg);
+}
+.up-sheet--b b {
+  background: #15803d;
+}
+.up-drop:is(:hover, [data-over]) .up-sheet--a {
+  transform: translate(-92%, -4px) rotate(-13deg);
+}
+.up-drop:is(:hover, [data-over]) .up-sheet--b {
+  transform: translate(-8%, -4px) rotate(12deg);
+}
+
+/* ─── Izabran fajl ─── */
+
+.up-file {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 13px;
+  background: var(--ui-fill);
+  padding: 8px 8px 8px 12px;
+}
+.up-file[data-over] {
+  box-shadow: inset 0 0 0 1.5px var(--foreground);
+}
+.up-swap {
+  display: inline-flex;
+  height: 44px;
+  flex-shrink: 0;
+  cursor: pointer;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 0.15s ease;
+}
+.up-swap:hover {
+  background: color-mix(in srgb, var(--foreground) 5%, var(--card));
+}
+.up-swap:has(:focus-visible) {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+.up-swap:has(:disabled) {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* ─── Šta se menja ─── */
+
+.up-result {
+  animation: up-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes up-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.up-bar {
+  display: flex;
+  height: 10px;
+  gap: 3px;
+}
+.up-bar span {
+  min-width: 6px;
+  flex-basis: 0;
+  border-radius: 4px;
+  background: var(--c);
+  transition: opacity 0.2s ease;
+}
+.up-bar[data-pick] span:not([data-on]) {
+  opacity: 0.35;
+}
+.up-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.up-tab {
+  display: inline-flex;
+  height: 44px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 12px;
+  padding: 0 12px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  outline: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.up-tab::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--c);
+}
+.up-tab b {
+  color: var(--foreground);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.up-tab:not(:disabled):hover {
+  background: color-mix(in srgb, var(--ui-fill) 60%, transparent);
+}
+.up-tab[aria-pressed="true"] {
+  background: var(--ui-fill);
+  color: var(--foreground);
+}
+.up-tab:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--foreground);
+}
+.up [data-kind="added"] {
+  --c: #16a34a;
+}
+.up [data-kind="updated"] {
+  --c: #2563eb;
+}
+.up [data-kind="unchanged"] {
+  --c: color-mix(in srgb, var(--foreground) 22%, var(--card));
+}
+.up [data-kind="removed"] {
+  --c: #dc2626;
+}
+.up [data-kind="issues"] {
+  --c: #f59e0b;
+}
+.up-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 1023px) {
+  .up-list {
+    max-height: 46vh;
+  }
+}
+@media (min-width: 1024px) {
+  .up-list {
+    flex: 1 1 0;
+    min-height: 220px;
+  }
+}
+.up-row {
+  display: grid;
+  min-height: 44px;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  border-top: 1px solid var(--border);
+  padding: 8px 12px;
+  font-size: 14px;
+  /* Ceo cenovnik je u spisku; pregledač crta samo ono što se vidi. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+.up-row:first-child {
+  border-top: 0;
+}
+.up-row__end {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 639px) {
+  .up-tabs {
+    gap: 2px;
+  }
+  .up-tab {
+    gap: 6px;
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  .up-row {
+    grid-template-columns: 50px minmax(0, 1fr);
+  }
+  .up-row__end {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .up-result {
+    animation: none;
+  }
+  .up-sheet {
+    transition: none;
+  }
+}
+.up-drop:has(:disabled) {
+  cursor: default;
+}

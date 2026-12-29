@@ -2,24 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { FileSpreadsheet, Loader2 } from "lucide-react";
+import { FileSpreadsheet, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/client-api";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { QuotesList } from "@/components/quotes/quotes-list";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { StatusMark } from "@/components/ui/status-mark";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import type { Quote } from "@/types";
-import { getQuoteLabel } from "@/utils/format-quote-number";
 
 export default function QuotesPage() {
   const t = useTranslations();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<Quote | null>(null);
 
   const loadQuotes = useCallback(async () => {
     setLoading(true);
@@ -39,21 +37,15 @@ export default function QuotesPage() {
     void loadQuotes();
   }, [loadQuotes]);
 
-  async function confirmDelete() {
-    if (!pendingDelete) return;
-    const quote = pendingDelete;
-    setDeletingId(quote.id);
+  async function deleteQuote(quote: Quote) {
     try {
       const res = await fetch(`/api/quotes/${quote.id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      setQuotes((prev) => prev.filter((q) => q.id !== quote.id));
       toast.success(t("quotes.deleted"));
-      setPendingDelete(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("quotes.deleteFailed"));
-    } finally {
-      setDeletingId(null);
+      toast.error(errorText(error, t("quotes.deleteFailed")));
+      throw error;
     }
   }
 
@@ -62,17 +54,18 @@ export default function QuotesPage() {
       title={t("quotes.title")}
       description={t("quotes.listDescription")}
       actions={
-        <Button asChild className="w-full sm:w-auto">
-          <Link href="/quotes/new">{t("quotes.newQuote")}</Link>
+        <Button asChild>
+          <Link href="/quotes/new">
+            <Plus className="h-4 w-4" />
+            {t("quotes.newQuote")}
+          </Link>
         </Button>
       }
     >
-      <Card className="min-w-0 overflow-hidden">
-        <CardContent className="p-0">
+      <Card className="min-w-0 p-2">
           {loading ? (
             <div className="flex items-center justify-center py-20 text-muted-foreground">
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-              {t("common.loading")}
+              <StatusMark status="running" size={20} label={t("common.loading")} />
             </div>
           ) : quotes.length === 0 ? (
             <EmptyState
@@ -88,32 +81,11 @@ export default function QuotesPage() {
           ) : (
             <QuotesList
               quotes={quotes}
-              deletingId={deletingId}
-              onDelete={(q) => setPendingDelete(q)}
+              onDelete={deleteQuote}
+              onDeleted={(quote) => setQuotes((prev) => prev.filter((q) => q.id !== quote.id))}
             />
           )}
-        </CardContent>
       </Card>
-
-      <ConfirmDialog
-        open={Boolean(pendingDelete)}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
-        title={t("quotes.deleteTitle")}
-        description={
-          pendingDelete ? (
-            <>
-              {t("quotes.deleteBody", {
-                number: getQuoteLabel(pendingDelete),
-                customer: pendingDelete.customer_name,
-              })}
-            </>
-          ) : null
-        }
-        confirmLabel={t("common.delete")}
-        destructive
-        loading={deletingId !== null}
-        onConfirm={() => void confirmDelete()}
-      />
     </DashboardShell>
   );
 }

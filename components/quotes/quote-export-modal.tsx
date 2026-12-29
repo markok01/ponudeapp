@@ -1,23 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/client-api";
+import { DownloadFileButton } from "@/components/ui/download-file-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { QuoteWithItems } from "@/types";
-import { fetchAppSettings } from "@/lib/app-settings";
+import {
+  QuoteDocumentPreview,
+  type PreviewPart,
+} from "@/components/quotes/quote-document-preview";
+import { Switch } from "@/components/ui/switch";
+import type { AppSettings, QuoteWithItems } from "@/types";
+import { fetchAppSettings, getAppSettingsLocal } from "@/lib/app-settings";
 import { resolveCatalogThemeFromSettings } from "@/lib/catalog-theme";
 import { useTranslations } from "@/lib/i18n/locale-provider";
-import { exportQuoteExcel } from "@/utils/export-excel";
-import { generateQuotePDF } from "@/utils/generate-quote-pdf";
+import { getQuoteLabel } from "@/utils/format-quote-number";
+
+/** Pravljenje PDF-a i Excela je veliki kod, pa stiže tek kad se otvori prozor za preuzimanje. */
+const loadExcel = () => import("@/utils/export-excel");
+const loadPdf = () => import("@/utils/generate-quote-pdf");
 
 export type QuoteExportFormat = "pdf" | "excel";
 
@@ -28,40 +36,83 @@ export interface QuoteExportModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
+/** Excel kreće sa kolonom rabata, PDF samo sa nazivom i cenama. */
+const startWith = (isExcel: boolean): Record<PreviewPart, boolean> => ({
+  unit: false,
+  discount: isExcel,
+  total: false,
+});
+
 export function QuoteExportModal({
   quote,
   open,
   format = "pdf",
   onOpenChange,
 }: QuoteExportModalProps) {
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        ref={contentRef}
+        className="qx max-w-[520px] min-[860px]:max-w-[900px]"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          contentRef.current?.focus();
+        }}
+      >
+        <ExportForm quote={quote} format={format} onClose={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Postoji samo dok je prozor otvoren, pa svako otvaranje kreće od početnog izbora. */
+function ExportForm({
+  quote,
+  format,
+  onClose,
+}: {
+  quote: QuoteWithItems;
+  format: QuoteExportFormat;
+  onClose: () => void;
+}) {
   const t = useTranslations();
+  const id = useId();
   const isExcel = format === "excel";
-  const [showTotalSummary, setShowTotalSummary] = useState(false);
-  const [showMeasureUnit, setShowMeasureUnit] = useState(false);
-  const [showDiscount, setShowDiscount] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [show, setShow] = useState(() => startWith(isExcel));
+  const [changed, setChanged] = useState<PreviewPart | null>(null);
+  const [settings, setSettings] = useState<AppSettings>(getAppSettingsLocal);
+  const closeTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    if (!open) return;
-    setShowTotalSummary(false);
-    setShowMeasureUnit(false);
-    setShowDiscount(isExcel);
-  }, [open, isExcel]);
+    let current = true;
+    (isExcel ? loadExcel() : loadPdf()).catch(() => undefined);
+    void fetchAppSettings().then((fresh) => {
+      if (current) setSettings(fresh);
+    });
+    return () => {
+      current = false;
+      window.clearTimeout(closeTimer.current);
+    };
+  }, [isExcel]);
 
   async function handleExport() {
-    setExporting(true);
     try {
       const settings = await fetchAppSettings();
       const catalogColors = resolveCatalogThemeFromSettings(settings);
 
       if (isExcel) {
-        await exportQuoteExcel(quote, catalogColors, { showDiscount });
-        toast.success(t("quotes.excelDownloaded"));
+        const { exportQuoteExcel } = await loadExcel();
+        return await exportQuoteExcel(quote, catalogColors, {
+          showDiscount: show.discount,
+        });
       } else {
-        await generateQuotePDF(quote, {
-          showTotalSummary,
-          showMeasureUnit,
-          showDiscount,
+        const { generateQuotePDF } = await loadPdf();
+        return await generateQuotePDF(quote, {
+          showTotalSummary: show.total,
+          showMeasureUnit: show.unit,
+          showDiscount: show.discount,
           includeLogo: Boolean(settings.logoDataUrl),
           logoBase64: settings.logoDataUrl,
           companyName: settings.companyName || undefined,
@@ -72,111 +123,82 @@ export function QuoteExportModal({
           stampBase64: settings.stampDataUrl,
           catalogColors,
         });
-        toast.success(t("quotes.pdfDownloaded"));
       }
-
-      onOpenChange(false);
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : isExcel
-            ? t("quotes.excelFailed")
-            : t("quotes.pdfFailed"),
+        errorText(error, isExcel ? t("quotes.excelFailed") : t("quotes.pdfFailed")),
       );
-    } finally {
-      setExporting(false);
+      throw error;
     }
   }
 
+  const options: { part: PreviewPart; title: string; hint: string }[] = [
+    ...(isExcel
+      ? []
+      : [{ part: "unit" as const, title: t("quotes.optionUnit"), hint: t("quotes.optionUnitHint") }]),
+    {
+      part: "discount",
+      title: t("quotes.discount"),
+      hint: isExcel ? t("quotes.optionDiscountExcelHint") : t("quotes.optionDiscountHint"),
+    },
+    ...(isExcel
+      ? []
+      : [{ part: "total" as const, title: t("quotes.optionTotal"), hint: t("quotes.optionTotalHint") }]),
+  ];
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            {isExcel ? t("quotes.exportExcelTitle") : t("quotes.exportPdfTitle")}
-          </DialogTitle>
-          <DialogDescription>
-            {isExcel ? t("quotes.exportExcelDesc") : t("quotes.exportPdfDesc")}
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <DialogHeader className="qx-head px-0 pr-9 text-left">
+        <DialogTitle>
+          {isExcel ? t("quotes.exportExcelTitle") : t("quotes.exportPdfTitle")}
+        </DialogTitle>
+        <DialogDescription className="break-words text-[13px]">
+          {getQuoteLabel(quote)} · {quote.customer_name}
+        </DialogDescription>
+      </DialogHeader>
 
-        <div className="space-y-4 py-2">
-          <p className="text-sm text-muted-foreground">
-            {isExcel
-              ? t("quotes.exportExcelIncludes")
-              : t("quotes.exportPdfIncludesLong")}
-          </p>
+      <QuoteDocumentPreview
+        quote={quote}
+        settings={settings}
+        format={format}
+        show={show}
+        changed={changed}
+      />
 
-          {isExcel ? null : (
-            <label className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-md)] border border-border bg-muted/40 px-4 py-3 transition-colors hover:bg-accent/40">
-              <input
-                type="checkbox"
-                checked={showMeasureUnit}
-                onChange={(e) => setShowMeasureUnit(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-input accent-primary"
-              />
-              <div>
-                <span className="text-sm font-medium">{t("quotes.showMeasureUnitPdf")}</span>
-                <p className="text-xs text-muted-foreground">
-                  {t("quotes.measureUnitPdfPlaceholder")}
-                </p>
-              </div>
-            </label>
-          )}
-
-          <label className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-md)] border border-border bg-muted/40 px-4 py-3 transition-colors hover:bg-accent/40">
-            <input
-              type="checkbox"
-              checked={showDiscount}
-              onChange={(e) => setShowDiscount(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-input accent-primary"
+      <div className="qx-options">
+        {options.map(({ part, title, hint }) => (
+          <label key={part} htmlFor={`${id}-${part}`} className="qx-option">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">{title}</span>
+              <span className="block text-xs text-muted-foreground">{hint}</span>
+            </span>
+            <Switch
+              id={`${id}-${part}`}
+              label={title}
+              checked={show[part]}
+              onChange={(next) => {
+                setShow((current) => ({ ...current, [part]: next }));
+                setChanged(part);
+              }}
             />
-            <div>
-              <span className="text-sm font-medium">{t("quotes.showDiscountPdf")}</span>
-              <p className="text-xs text-muted-foreground">
-                {t("quotes.discountPdfPlaceholder")}
-              </p>
-            </div>
           </label>
+        ))}
+      </div>
 
-          {isExcel ? null : (
-            <label className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-md)] border border-border bg-muted/40 px-4 py-3 transition-colors hover:bg-accent/40">
-              <input
-                type="checkbox"
-                checked={showTotalSummary}
-                onChange={(e) => setShowTotalSummary(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-input accent-primary"
-              />
-              <div>
-                <span className="text-sm font-medium">{t("quotes.showTotalPdf")}</span>
-                <p className="text-xs text-muted-foreground">
-                  {t("quotes.totalPdfPlaceholder")}
-                </p>
-              </div>
-            </label>
-          )}
-        </div>
-
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={exporting}
-          >
-            {t("common.cancel")}
-          </Button>
-          <Button type="button" onClick={handleExport} disabled={exporting}>
-            {exporting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4" />
-            )}
-            {isExcel ? t("quotes.exportExcel") : t("quotes.exportPdf")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <div className="qx-foot">
+        <Button type="button" variant="outline" onClick={onClose}>
+          {t("common.cancel")}
+        </Button>
+        <DownloadFileButton
+          className="flex-1"
+          label={isExcel ? t("quotes.exportExcel") : t("quotes.exportPdf")}
+          duration={1.8}
+          onDownload={handleExport}
+          onDone={() => {
+            closeTimer.current = window.setTimeout(onClose, 1400);
+          }}
+        />
+      </div>
+    </>
   );
 }

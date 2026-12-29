@@ -1,14 +1,17 @@
 import * as React from "react";
+import { RowGlide } from "@/components/ui/row-glide";
 import { cn } from "@/lib/utils";
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
-      <table
-        ref={ref}
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+    <div className="w-full overflow-auto">
+      <RowGlide className="w-fit min-w-full">
+        <table
+          ref={ref}
+          className={cn("w-full border-separate border-spacing-0 text-sm", className)}
+          {...props}
+        />
+      </RowGlide>
     </div>
   ),
 );
@@ -20,7 +23,7 @@ const TableHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <thead
     ref={ref}
-    className={cn("sticky top-0 z-10 bg-muted/90 [&_tr]:border-b", className)}
+    className={cn("sticky top-0 z-10 bg-card", className)}
     {...props}
   />
 ));
@@ -30,21 +33,13 @@ const TableBody = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <tbody ref={ref} className={cn("[&_tr:last-child]:border-0", className)} {...props} />
+  <tbody ref={ref} data-glide-rows className={className} {...props} />
 ));
 TableBody.displayName = "TableBody";
 
 const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
   ({ className, ...props }, ref) => (
-    <tr
-      ref={ref}
-      className={cn(
-        "border-b border-border/70 transition-colors duration-150",
-        "hover:bg-muted/50 data-[state=selected]:bg-muted/70",
-        className,
-      )}
-      {...props}
-    />
+    <tr ref={ref} className={className} {...props} />
   ),
 );
 TableRow.displayName = "TableRow";
@@ -56,7 +51,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-11 px-4 text-left align-middle text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground",
+      "h-9 px-3 text-left align-middle text-[12px] font-normal text-muted-foreground",
       className,
     )}
     {...props}
@@ -70,7 +65,7 @@ const TableCell = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <td
     ref={ref}
-    className={cn("px-4 py-3.5 align-middle text-[13px] leading-snug", className)}
+    className={cn("px-3 py-2 align-middle text-[14px] leading-snug", className)}
     {...props}
   />
 ));

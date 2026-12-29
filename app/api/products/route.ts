@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { isOrgResponse, requireOrganizationId, requireStaffOrganization } from "@/lib/org-session";
 import {
   createProduct,
-  getProductCategories,
-  getProductsPaginated,
+  getListCategories,
+  getListProducts,
 } from "@/services/products";
-import { getActivePriceList, getPriceListById } from "@/services/price-list";
+import { getActivePriceList, getPriceListById, listPriceLists } from "@/services/price-list";
 
 export async function GET(request: NextRequest) {
   try {
@@ -19,27 +19,30 @@ export async function GET(request: NextRequest) {
     const page = Number(searchParams.get("page") ?? "1");
     const pageSize = Number(searchParams.get("pageSize") ?? "100");
     const rawList = searchParams.get("priceListId");
-    const priceListId = rawList ? Number(rawList) : undefined;
+    const requested = rawList ? Number(rawList) : NaN;
 
-    const [result, categories, activeList] = await Promise.all([
-      getProductsPaginated(ctx.organizationId, {
+    /* Traženi cenovnik, inače aktivan, inače bilo koji. */
+    const list = Number.isFinite(requested)
+      ? await getPriceListById(ctx.organizationId, requested)
+      : await getActivePriceList(ctx.organizationId);
+    let listId = list && !list.archived ? list.id : null;
+    if (!listId && !(requested > 0)) {
+      const active = Number.isFinite(requested)
+        ? await getActivePriceList(ctx.organizationId)
+        : null;
+      listId = active?.id ?? (await listPriceLists(ctx.organizationId))[0]?.id ?? null;
+    }
+
+    const [result, categories] = await Promise.all([
+      getListProducts(ctx.organizationId, listId, {
         search,
         category,
         includeInactive,
         page: Number.isFinite(page) ? page : 1,
         pageSize: Number.isFinite(pageSize) ? pageSize : 100,
-        priceListId: Number.isFinite(priceListId) ? priceListId : undefined,
       }),
-      getProductCategories(
-        ctx.organizationId,
-        Number.isFinite(priceListId) ? priceListId : undefined,
-      ),
-      getActivePriceList(ctx.organizationId),
+      getListCategories(ctx.organizationId, listId),
     ]);
-
-    const list = Number.isFinite(priceListId)
-      ? await getPriceListById(ctx.organizationId, priceListId!)
-      : activeList;
 
     return NextResponse.json({
       ...result,

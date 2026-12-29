@@ -1,3 +1,4 @@
+import { withTransaction } from "@/lib/db";
 import { bulkUpsertProductsBySku, getActiveProducts, replaceProductCatalog } from "@/services/products";
 import {
   assertPriceListOwned,
@@ -23,24 +24,25 @@ export async function importPriceListRows(
 }> {
   await assertPriceListOwned(organizationId, priceListId);
 
-  let removedOld = 0;
   const snapshot = await captureProductSnapshot(organizationId, priceListId);
-
-  if (options?.replaceCatalog) {
-    const cleared = await replaceProductCatalog(organizationId, priceListId);
-    removedOld = cleared.removed;
-  }
-
   const { valid, skipped: sanitizeSkipped } = sanitizePriceListRows(rows);
   const withOrder = valid.map((row, index) => ({
     ...row,
     sort_order: row.sort_order ?? index,
   }));
-  const { inserted, updated } = await bulkUpsertProductsBySku(
-    organizationId,
-    priceListId,
-    withOrder,
-  );
+  /* Zajedno ili nikako: prekid na pola ne sme da ostavi ugašen stari cenovnik. */
+  const { inserted, updated, removedOld } = await withTransaction(async (connection) => {
+    const cleared = options?.replaceCatalog
+      ? await replaceProductCatalog(organizationId, priceListId, connection)
+      : null;
+    const saved = await bulkUpsertProductsBySku(
+      organizationId,
+      priceListId,
+      withOrder,
+      connection,
+    );
+    return { ...saved, removedOld: cleared?.removed ?? 0 };
+  });
   await touchPriceListImport(organizationId, priceListId, {
     fileName: options?.fileName,
     rowCount: rows.length,

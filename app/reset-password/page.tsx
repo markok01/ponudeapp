@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { errorText } from "@/lib/client-api";
 import { AppLogo } from "@/components/brand/app-logo";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 import { AuthPageChrome } from "@/components/auth/auth-page-chrome";
 import { PublicFooter } from "@/components/marketing/public-shell";
+import { StatusMark } from "@/components/ui/status-mark";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 
 function ResetPasswordForm() {
@@ -35,7 +36,7 @@ function ResetPasswordForm() {
       setDone(true);
       toast.success(t("auth.resetDone"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("auth.resetInvalid"));
+      toast.error(errorText(error, t("auth.resetInvalid")));
     } finally {
       setLoading(false);
     }
@@ -43,9 +44,11 @@ function ResetPasswordForm() {
 
   return (
     <Card>
-      <CardHeader>
-        <AppLogo size="md" appName={t("common.appName")} />
-        <CardTitle className="pt-4">{t("auth.resetTitle")}</CardTitle>
+      <CardHeader className="text-center">
+        <div className="mx-auto mb-4 flex justify-center">
+              <AppLogo size="lg" showWordmark={false} />
+            </div>
+        <CardTitle className="text-[26px] tracking-[-0.03em]">{t("auth.resetTitle")}</CardTitle>
         <CardDescription>{t("auth.resetSubtitle")}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -67,7 +70,7 @@ function ResetPasswordForm() {
               />
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {loading ? <StatusMark status="running" size={16} /> : null}
               {t("auth.resetSave")}
             </Button>
           </form>
@@ -86,7 +89,13 @@ export default function ResetPasswordPage() {
   return (
     <AuthPageChrome>
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
-        <Suspense fallback={<Loader2 className="mx-auto h-6 w-6 animate-spin" />}>
+        <Suspense
+          fallback={
+            <div className="flex justify-center">
+              <StatusMark status="running" size={24} />
+            </div>
+          }
+        >
           <ResetPasswordForm />
         </Suspense>
       </div>

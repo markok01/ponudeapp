@@ -17,7 +17,7 @@ import {
 
 export async function GET(request: NextRequest) {
   return withAdminApi(request, async ({ session }) => {
-    const invites = await listPendingInvites(session.organizationId);
+    const invites = await listPendingInvites(session.organizationId, request);
     return NextResponse.json(invites);
   });
 }
@@ -93,7 +93,6 @@ export async function POST(request: NextRequest) {
           {
             ...result.invite,
             delivered: result.delivered,
-            logged: result.logged,
           },
           { status: 201 },
         );

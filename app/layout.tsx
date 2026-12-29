@@ -13,6 +13,8 @@ const montserrat = Montserrat({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  // Koristi je samo dnevnik konverzije; učita se kad zatreba.
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -25,8 +27,8 @@ export const metadata: Metadata = {
     title: "PonudeApp",
   },
   icons: {
-    icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }],
-    apple: [{ url: "/icons/icon.svg", type: "image/svg+xml" }],
+    icon: [{ url: "/icons/favicon.svg", type: "image/svg+xml", sizes: "any" }],
+    apple: [{ url: "/icons/apple-icon.png", type: "image/png", sizes: "180x180" }],
   },
 };
 
@@ -38,7 +40,7 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f4f5f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f1115" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0c0f" },
   ],
 };
 

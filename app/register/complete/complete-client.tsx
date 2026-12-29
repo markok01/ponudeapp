@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { AppLogo } from "@/components/brand/app-logo";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthPageChrome } from "@/components/auth/auth-page-chrome";
+import { StatusMark } from "@/components/ui/status-mark";
 import { authApiMessage } from "@/lib/auth-api-error";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import { safeNextPath } from "@/lib/safe-next-path";
@@ -86,7 +86,7 @@ export default function GoogleCompleteClient() {
   if (!ready) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <StatusMark status="running" size={24} className="text-muted-foreground" />
       </div>
     );
   }
@@ -94,12 +94,12 @@ export default function GoogleCompleteClient() {
   return (
     <AuthPageChrome>
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <Card className="w-full max-w-md shadow-[var(--shadow-card)]">
+      <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex justify-center">
             <AppLogo size="lg" showWordmark={false} />
           </div>
-          <CardTitle>{t("auth.googleCompleteTitle")}</CardTitle>
+          <CardTitle className="text-[26px] tracking-[-0.03em]">{t("auth.googleCompleteTitle")}</CardTitle>
           <CardDescription>{t("auth.googleCompleteSubtitle")}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -129,7 +129,7 @@ export default function GoogleCompleteClient() {
               />
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {loading ? <StatusMark status="running" size={16} /> : null}
               {t("auth.googleCompleteSubmit")}
             </Button>
           </form>

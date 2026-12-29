@@ -4,6 +4,7 @@ import {
   isCatalogThemePreset,
   normalizeCatalogColors,
 } from "@/lib/catalog-theme";
+import { forgetShared, sharedGet } from "@/lib/client-api";
 import { normalizeLocale } from "@/lib/i18n/types";
 import type { AppSettings, CatalogColorPalette, CatalogThemePreset } from "@/types";
 
@@ -90,7 +91,11 @@ export function saveAppSettingsLocal(patch: Partial<AppSettings>): AppSettings {
       : current.catalogThemePreset,
   };
   if (canUseStorage()) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* puna memorija pregledača: važi ono što vrati server */
+    }
   }
   return next;
 }
@@ -102,9 +107,8 @@ export function clearAppLogoLocal(): AppSettings {
 /** Učitava iz API-ja, kešira u localStorage. */
 export async function fetchAppSettings(): Promise<AppSettings> {
   try {
-    const res = await fetch("/api/settings", { credentials: "include" });
-    if (!res.ok) return getAppSettingsLocal();
-    const data = (await res.json()) as AppSettings;
+    const { ok, data } = await sharedGet<AppSettings>("/api/settings");
+    if (!ok || !data) return getAppSettingsLocal();
     saveAppSettingsLocal(data);
     return data;
   } catch {
@@ -112,11 +116,13 @@ export async function fetchAppSettings(): Promise<AppSettings> {
   }
 }
 
-/** Čuva u API i localStorage. */
+/** Čuva u API i localStorage. Ako server ne sačuva, vraća staro i javlja grešku. */
 export async function persistAppSettings(
   patch: Partial<AppSettings>,
 ): Promise<AppSettings> {
+  const before = getAppSettingsLocal();
   const local = saveAppSettingsLocal(patch);
+  forgetShared("/api/settings");
 
   try {
     const res = await fetch("/api/settings", {
@@ -125,16 +131,15 @@ export async function persistAppSettings(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(local),
     });
-    if (res.ok) {
-      const data = (await res.json()) as AppSettings;
-      saveAppSettingsLocal(data);
-      return data;
-    }
-  } catch {
-    /* offline — local only */
+    forgetShared("/api/settings");
+    const data = (await res.json()) as AppSettings & { error?: string };
+    if (!res.ok) throw new Error(data.error ?? "");
+    saveAppSettingsLocal(data);
+    return data;
+  } catch (error) {
+    saveAppSettingsLocal(before);
+    throw error;
   }
-
-  return local;
 }
 
 // Backward-compatible aliases

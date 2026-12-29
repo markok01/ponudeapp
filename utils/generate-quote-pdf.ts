@@ -13,15 +13,19 @@ import {
   registerPdfFonts,
   setPdfFont,
 } from "@/lib/pdf-fonts";
-import { formatDate } from "@/utils/format";
+import { formatDate, formatDay, formatFileSize } from "@/utils/format";
 import { getQuoteLabel } from "@/utils/format-quote-number";
-import { normalizeCurrency } from "@/lib/currency";
 import {
   linePriceAfterDiscount,
   linePriceWithPdv,
 } from "@/utils/quote-calc";
 import { sumQuoteGross } from "@/utils/prices";
-import { inferMeasureUnit } from "@/utils/measure-unit";
+import {
+  formatPdfDiscount,
+  formatPdfMoney,
+  groupQuoteItemsByBrand,
+  pdfMeasureUnit,
+} from "@/utils/quote-document";
 
 const PAGE_MARGIN = 12;
 const CONTENT_WIDTH = 186;
@@ -70,7 +74,7 @@ export interface GenerateQuotePdfOptions {
   companyPhone?: string;
   companyBankAccount?: string;
   stampBase64?: string | null;
-  /** false = vrati base64 umesto preuzimanja. */
+  /** false = vrati base64 umesto preuzimanja. Inače vraća veličinu preuzetog fajla. */
   download?: boolean;
   /** Boje cenovnika (brand headeri / zaglavlje / ukupno). */
   catalogColors?: CatalogColorPalette | null;
@@ -79,14 +83,6 @@ export interface GenerateQuotePdfOptions {
 type JsPdfWithTable = jsPDF & {
   lastAutoTable?: { finalY: number };
 };
-
-function formatPdfMoney(value: number, currency = "RSD"): string {
-  const amount = new Intl.NumberFormat("sr-RS", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
-  return `${amount} ${normalizeCurrency(currency)}`;
-}
 
 function sanitizeFileName(name: string): string {
   return name.replace(/[^\w\s-čćžšđČĆŽŠĐ]/gi, "").replace(/\s+/g, "-");
@@ -134,46 +130,6 @@ function pdfTableLayout(
   columnStyles[i + 1] = { cellWidth: priceWidth, halign: "right" };
 
   return { colCount: head.length, head, columnStyles };
-}
-
-function formatPdfDiscount(percent: number): string {
-  if (!Number.isFinite(percent) || percent === 0) return "—";
-  const rounded = Math.round(percent * 100) / 100;
-  const text = Number.isInteger(rounded)
-    ? String(rounded)
-    : rounded.toLocaleString("sr-RS", {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-      });
-  return `${text} %`;
-}
-
-function pdfMeasureUnit(item: QuoteItemWithProduct): string {
-  return item.measure_unit?.trim() || inferMeasureUnit(item.name, item.category);
-}
-
-function groupQuoteItemsByBrand(
-  items: QuoteItemWithProduct[],
-): { label: string; items: QuoteItemWithProduct[] }[] {
-  const sorted = [...items].sort((a, b) => {
-    const order = a.sort_order - b.sort_order;
-    if (order !== 0) return order;
-    return a.id - b.id;
-  });
-
-  const groups: { label: string; items: QuoteItemWithProduct[] }[] = [];
-
-  for (const item of sorted) {
-    const label = item.category?.trim() || "Ostalo";
-    const last = groups[groups.length - 1];
-    if (last && last.label === label) {
-      last.items.push(item);
-    } else {
-      groups.push({ label, items: [item] });
-    }
-  }
-
-  return groups;
 }
 
 function brandHeaderRow(
@@ -429,14 +385,15 @@ async function drawHeader(
 
   if (quote.valid_until) {
     doc.text(
-      `Važi do: ${formatDate(quote.valid_until)}`,
+      `Važi do: ${formatDay(quote.valid_until)}`,
       metaX,
       headerTop + 35,
       { align: "right" },
     );
   }
 
-  const blockY = Math.max(y, headerTop + 36);
+  /* Red „Važi do“ je na 35 mm, pa linija ispod njega mora niže. */
+  const blockY = Math.max(y, headerTop + (quote.valid_until ? 40 : 36));
   doc.setDrawColor(...colors.border);
   doc.setLineWidth(0.4);
   doc.line(PAGE_MARGIN, blockY, PAGE_MARGIN + CONTENT_WIDTH, blockY);
@@ -583,4 +540,5 @@ export async function generateQuotePDF(
   }
 
   doc.save(buildQuotePdfFileName(quote));
+  return formatFileSize(doc.output("arraybuffer").byteLength);
 }

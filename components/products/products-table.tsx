@@ -1,21 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Download, FileUp, Loader2, PackageOpen, Plus } from "lucide-react";
+import { FileUp, PackageOpen, Plus, Star } from "lucide-react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/client-api";
 import { CatalogFilters } from "@/components/catalog/catalog-filters";
-import { PriceListSwitcher } from "@/components/products/price-list-switcher";
+import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { NewPriceListDialog, PriceListTitle } from "@/components/products/price-list-title";
+import { SaveButton } from "@/components/ui/action-buttons";
+import { DownloadFileButton } from "@/components/ui/download-file-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ProductsCatalogLayoutProvider } from "@/components/catalog/products-catalog-layout-context";
 import { ProductsHorecaTable } from "@/components/products/products-horeca-table";
+import { StatusMark } from "@/components/ui/status-mark";
+import { useSettledValue } from "@/hooks/use-settled-value";
 import { useOrgAccess } from "@/hooks/use-org-access";
+import { downloadExcelBlob } from "@/lib/client-files";
+import { normalizeCurrency } from "@/lib/currency";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import type { PriceListRecord, PriceListTemplate, Product } from "@/types";
+import "./products-bar.css";
 
 const ALL_PRODUCTS_PAGE_SIZE = 50_000;
 
@@ -30,9 +40,14 @@ export function ProductsTable() {
   const [categories, setCategories] = useState<string[]>([]);
   const [loadingLists, setLoadingLists] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [newListOpen, setNewListOpen] = useState(false);
+  const [activating, setActivating] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [saving, setSaving] = useState(false);
+  /** Dodat, a može još da se poništi: polja tada miruju. */
+  const [saved, setSaved] = useState(false);
+  const createdId = useRef<number | null>(null);
   const [search, setSearch] = useState("");
+  const wanted = useSettledValue(search.trim());
   const [category, setCategory] = useState("all");
   const [showInactive, setShowInactive] = useState(false);
   const [form, setForm] = useState({
@@ -68,7 +83,10 @@ export function ProductsTable() {
     }
   }, [t]);
 
+  const request = useRef(0);
   const loadProducts = useCallback(async () => {
+    // Sporiji odgovor na staru pretragu ne sme da prekrije noviji.
+    const turn = ++request.current;
     if (!selectedId) {
       setProducts([]);
       setTotal(0);
@@ -84,21 +102,22 @@ export function ProductsTable() {
         priceListId: String(selectedId),
       });
       if (showInactive) params.set("all", "1");
-      if (search.trim()) params.set("search", search.trim());
+      if (wanted) params.set("search", wanted);
       if (category !== "all") params.set("category", category);
 
       const res = await fetch(`/api/products?${params}`, { credentials: "include" });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (request.current !== turn) return;
+      if (!res.ok || !Array.isArray(data.products)) throw new Error(data.error);
       setProducts(data.products);
       setTotal(data.total ?? 0);
       setCategories(Array.isArray(data.categories) ? data.categories : []);
     } catch {
-      toast.error(t("products.loadFailed"));
+      if (request.current === turn) toast.error(t("products.loadFailed"));
     } finally {
-      setLoading(false);
+      if (request.current === turn) setLoading(false);
     }
-  }, [selectedId, showInactive, search, category, t]);
+  }, [selectedId, showInactive, wanted, category, t]);
 
   useEffect(() => {
     void loadLists();
@@ -117,20 +136,19 @@ export function ProductsTable() {
     void loadLists(selectedId ?? undefined);
   }
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCreate() {
     if (!selectedId) {
       toast.error(t("lists.select"));
-      return;
+      throw new Error("no list");
     }
     const price = parseFloat(form.price.replace(",", "."));
     const pdv = parseFloat(form.pdv.replace(",", "."));
     if (Number.isNaN(price) || price < 0) {
       toast.error(t("products.invalidPrice"));
-      return;
+      throw new Error("invalid price");
     }
 
-    setSaving(true);
+    setSaved(true);
     try {
       const res = await fetch("/api/products", {
         method: "POST",
@@ -148,40 +166,148 @@ export function ProductsTable() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      toast.success(t("products.productAdded"));
-      setForm({ sku: "", name: "", category: "", price: "", pdv: "20", measure_unit: "" });
-      setShowForm(false);
+      createdId.current = data.id;
       void loadProducts();
       void loadLists(selectedId);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("common.error"));
-    } finally {
-      setSaving(false);
+      setSaved(false);
+      toast.error(errorText(error, t("common.error")));
+      throw error;
     }
   }
 
-  function handleExport() {
+  /** Sklanja upravo dodat proizvod; forma ostaje popunjena. */
+  async function undoCreate() {
+    try {
+      const res = await fetch(`/api/products/${createdId.current}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast.message(t("buttons.undone"));
+      setSaved(false);
+      void loadProducts();
+      void loadLists(selectedId ?? undefined);
+    } catch (error) {
+      toast.error(errorText(error, t("common.error")));
+      closeForm();
+    }
+  }
+
+  function closeForm() {
+    setSaved(false);
+    setForm({ sku: "", name: "", category: "", price: "", pdv: "20", measure_unit: "" });
+    setShowForm(false);
+  }
+
+  async function activateList() {
+    if (!selected) return;
+    setActivating(true);
+    try {
+      const res = await fetch(`/api/price-lists/${selected.id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: true }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? t("lists.activateFailed"));
+      toast.success(t("lists.activated"));
+      await loadLists();
+    } catch (error) {
+      toast.error(errorText(error, t("lists.activateFailed")));
+    } finally {
+      setActivating(false);
+    }
+  }
+
+  async function handleExport() {
     const qs = selectedId ? `?priceListId=${selectedId}` : "";
-    window.open(`/api/products/export${qs}`, "_blank");
-    toast.success(t("products.exporting"));
+    try {
+      const res = await fetch(`/api/products/export${qs}`, { credentials: "include" });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error ?? t("buttons.downloadFailed"));
+      }
+      const blob = await res.blob();
+      downloadExcelBlob(blob, "cenovnik-export.xlsx");
+    } catch (error) {
+      toast.error(errorText(error, t("buttons.downloadFailed")));
+      throw error;
+    }
   }
 
   const columnsHint = t(`lists.columns.${template}`);
 
+  const filtered = Boolean(search.trim()) || category !== "all" || showInactive;
+  const summary = selected
+    ? [
+        filtered
+          ? t("products.foundCount", { count: total })
+          : t("common.productsCount", { count: selected.product_count }),
+        normalizeCurrency(selected.currency),
+        selected.active ? t("lists.usedForQuotes") : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : null;
+
   return (
-    <div className="space-y-6">
-      <PriceListSwitcher
-        lists={lists}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        onChanged={(id) => void loadLists(id)}
-        canManage={canManage}
+    <DashboardShell
+      title={t("products.title")}
+      heading={
+        selected ? (
+          <PriceListTitle
+            lists={lists}
+            selected={selected}
+            onSelect={setSelectedId}
+            onChanged={() => void loadLists()}
+            onNew={() => setNewListOpen(true)}
+            onActivate={() => void activateList()}
+            canManage={canManage}
+          />
+        ) : undefined
+      }
+      description={
+        summary ? (
+          <span className="inline-flex items-center gap-1.5">
+            {summary}
+            <InfoHint text={t("help.priceList")} label={t("help.aria")} side="bottom" />
+          </span>
+        ) : loadingLists ? (
+          "\u00a0"
+        ) : (
+          t("products.description")
+        )
+      }
+    >
+    <div className="space-y-3">
+      <NewPriceListDialog
+        open={newListOpen}
+        onOpenChange={setNewListOpen}
+        onCreated={(id) => void loadLists(id)}
       />
 
       {selected && !selected.active ? (
-        <p className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-sm text-amber-950">
-          {t("lists.notActiveHint")}
-        </p>
+        <div className="ui-warn flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p className="min-w-0 flex-1 basis-64">{t("lists.notActiveHint")}</p>
+          {canManage ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={activating}
+              onClick={() => void activateList()}
+            >
+              {activating ? (
+                <StatusMark status="running" size={16} />
+              ) : (
+                <Star className="h-4 w-4" />
+              )}
+              {t("lists.setActive")}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
 
       {canManage && showForm ? (
@@ -191,7 +317,8 @@ export function ProductsTable() {
             <p className="text-xs text-muted-foreground">{columnsHint}</p>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-2">
+            <form onSubmit={(e) => e.preventDefault()}>
+              <fieldset disabled={saved} className="grid gap-4 md:grid-cols-2">
               {template !== "simple" ? (
                 <div className="space-y-2">
                   <Label htmlFor="sku">{t("products.sku")}</Label>
@@ -254,15 +381,19 @@ export function ProductsTable() {
                   onChange={(e) => setForm({ ...form, measure_unit: e.target.value })}
                 />
               </div>
-              <div className="flex gap-2 md:col-span-2">
-                <Button type="submit" disabled={saving || !selectedId}>
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {t("common.save")}
-                </Button>
+              </fieldset>
+              <div className="mt-4 flex gap-2">
+                <SaveButton
+                  type="submit"
+                  disabled={!selectedId}
+                  onCommit={handleCreate}
+                  onUndo={undoCreate}
+                  onSettled={closeForm}
+                />
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setShowForm(false)}
+                  onClick={saved ? closeForm : () => setShowForm(false)}
                 >
                   {t("common.cancel")}
                 </Button>
@@ -272,65 +403,67 @@ export function ProductsTable() {
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader className="flex flex-col gap-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <CardTitle className="flex flex-wrap items-center gap-2">
-              <BookOpen className="h-4 w-4 shrink-0" />
-              {selected?.name ?? t("products.priceList")}
-            </CardTitle>
-            <div className="flex flex-col gap-2 sm:flex-row">
+      <Card className="pb-box">
+        {selectedId ? (
+          <div className="pb-bar">
+            <CatalogFilters
+              search={search}
+              onSearchChange={setSearch}
+              category={category}
+              onCategoryChange={setCategory}
+              categories={categories}
+              showInactive={showInactive}
+              onShowInactiveChange={setShowInactive}
+            />
+            <div className="pb-acts">
               {canManage ? (
-              <Button variant="outline" className="w-full sm:w-auto" asChild>
-                <Link href="/upload">
-                  <FileUp className="h-4 w-4" />
-                  {t("products.importExcel")}
-                </Link>
-              </Button>
+                <Button variant="secondary" asChild>
+                  <Link
+                    href="/upload"
+                    className="pb-icon"
+                    aria-label={t("products.importExcel")}
+                    title={t("products.importExcel")}
+                  >
+                    <FileUp className="h-4 w-4" />
+                    <span className="pb-text">{t("products.importShort")}</span>
+                  </Link>
+                </Button>
               ) : null}
-              <Button
-                variant="outline"
-                className="w-full sm:w-auto"
-                onClick={handleExport}
-                disabled={!selectedId}
-              >
-                <Download className="h-4 w-4" />
-                {t("products.exportExcel")}
-              </Button>
+              <DownloadFileButton
+                tone="soft"
+                className="pb-icon"
+                label={t("products.exportShort")}
+                workingLabel=""
+                title={t("products.exportExcel")}
+                onDownload={handleExport}
+              />
               {canManage ? (
-              <Button
-                className="w-full sm:w-auto"
-                onClick={() => setShowForm((v) => !v)}
-                disabled={!selectedId}
-              >
-                <Plus className="h-4 w-4" />
-                {t("products.newProduct")}
-              </Button>
+                <Button className="pb-new" onClick={() => setShowForm((v) => !v)}>
+                  <Plus className="h-4 w-4" />
+                  {t("products.newProduct")}
+                </Button>
               ) : null}
             </div>
           </div>
-          <CatalogFilters
-            search={search}
-            onSearchChange={setSearch}
-            category={category}
-            onCategoryChange={setCategory}
-            categories={categories}
-            resultCount={total}
-            showInactive={showInactive}
-            onShowInactiveChange={setShowInactive}
-          />
-        </CardHeader>
-        <CardContent className="min-w-0 p-3 sm:p-6 max-md:px-2">
-          {loadingLists || loading ? (
+        ) : null}
+        <div className="min-w-0 px-2 pb-2">
+          {(loadingLists && !lists.length) || loading ? (
             <div className="flex items-center justify-center py-20 text-muted-foreground">
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-              {t("common.loading")}
+              <StatusMark status="running" size={20} label={t("common.loading")} />
             </div>
           ) : !selectedId ? (
             <EmptyState
               icon={PackageOpen}
               title={t("products.noProducts")}
               description={t("products.noListHint")}
+              action={
+                canManage ? (
+                  <Button type="button" onClick={() => setNewListOpen(true)}>
+                    <Plus className="h-4 w-4" />
+                    {t("lists.new")}
+                  </Button>
+                ) : undefined
+              }
             />
           ) : products.length === 0 ? (
             <EmptyState
@@ -347,22 +480,18 @@ export function ProductsTable() {
               }
             />
           ) : (
-            <>
-              {canManage ? (
-              <p className="mb-3 text-xs text-muted-foreground">{t("products.editHint")}</p>
-              ) : null}
-              <ProductsCatalogLayoutProvider>
+            <ProductsCatalogLayoutProvider>
                 <ProductsHorecaTable
                   readOnly={!canManage}
                   products={products}
                   onProductUpdated={handleProductUpdated}
                   onProductDeleted={handleProductDeleted}
                 />
-              </ProductsCatalogLayoutProvider>
-            </>
+            </ProductsCatalogLayoutProvider>
           )}
-        </CardContent>
+        </div>
       </Card>
     </div>
+    </DashboardShell>
   );
 }

@@ -1,0 +1,311 @@
+/* Gotova ponuda: status u tri polja, stavke i traka sa radnjama na dnu. */
+
+.qd {
+  display: flex;
+  min-height: calc(100dvh - 7.5rem);
+  flex-direction: column;
+  gap: 12px;
+}
+.qd-panel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+  padding: 7px;
+  box-shadow: var(--shadow-card);
+}
+
+/* overflow-x: hidden pravi od strane skrol-okvir, pa se traka ne bi lepila za dno ekrana. */
+:root:has(.qd-dock) body,
+:root:has(.qd-dock) .dashboard-bg {
+  overflow-x: clip;
+}
+
+/* Tabela traži oko 820px; u užem panelu (telefon, tablet) stavke idu kao lista. */
+.qd-items {
+  container-type: inline-size;
+}
+.qd-items__table {
+  display: none;
+}
+@container (min-width: 820px) {
+  .qd-items__table {
+    display: block;
+  }
+  .qd-items__list {
+    display: none;
+  }
+}
+
+/* ─── Status ─── */
+
+.qd-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  border-radius: 12px;
+  background: var(--ui-fill);
+  padding: 4px;
+}
+.qd-step {
+  display: flex;
+  min-width: 0;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+.qd-step[data-current] {
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(20, 23, 31, 0.14);
+}
+.qd-step[data-reached] {
+  color: var(--foreground);
+}
+.qd-step__mark {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 6px;
+  color: #fff;
+}
+.qd-step__mark[data-tone="ink"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.qd-step__mark[data-tone="accepted"] {
+  background: #047857;
+}
+.qd-step__mark[data-tone="rejected"] {
+  background: #dc2626;
+}
+.qd-step__mark[data-tone="expired"] {
+  background: #b45309;
+}
+.qd-step__note {
+  display: none;
+}
+
+/* ─── Glava stavki ─── */
+
+.qd-pill {
+  display: inline-flex;
+  height: 44px;
+  align-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ui-fill) 65%, transparent);
+  padding: 0 14px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.qd-pill:hover:not(:disabled) {
+  background: var(--ui-fill);
+  color: var(--foreground);
+}
+.qd-pill:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+.qd-pill:disabled {
+  opacity: 0.5;
+}
+
+/* ─── Traka sa radnjama ─── */
+
+.qd-dock {
+  position: sticky;
+  bottom: calc(var(--app-bottom-bar) + 12px);
+  z-index: 20;
+  display: flex;
+  width: 100%;
+  max-width: 460px;
+  align-items: center;
+  gap: 4px;
+  margin: auto auto 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+  padding: 7px;
+  box-shadow: 0 2px 4px rgba(20, 23, 31, 0.06), 0 22px 44px -14px rgba(20, 23, 31, 0.4);
+}
+.dark .qd-dock {
+  box-shadow: 0 22px 44px -14px #000;
+}
+.qd-tool {
+  display: flex;
+  min-width: 0;
+  height: 44px;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 12px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 12px;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease;
+}
+.qd-tool svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  stroke-width: 1.7;
+}
+.qd-tool:active {
+  background: var(--ui-fill);
+}
+@media (hover: hover) {
+  .qd-tool:hover {
+    background: var(--ui-fill);
+  }
+}
+.qd-tool:focus-visible,
+.qd-send:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+.qd-send {
+  display: inline-flex;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-left: 2px;
+  border-radius: 12px;
+  background: var(--primary);
+  padding: 0 12px;
+  color: var(--primary-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  transition: opacity 0.15s ease;
+}
+.qd-send:hover {
+  opacity: 0.88;
+}
+.qd-send svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 374.98px) {
+  .qd-send svg {
+    display: none;
+  }
+}
+
+/* Obaveštenja na telefonu idu iznad trake. */
+@media (max-width: 767.98px) {
+  :root:has(.qd-dock) {
+    --app-dock: 72px;
+  }
+}
+
+@media (min-width: 640px) {
+  .qd-panel {
+    padding: 11px;
+  }
+  .qd-steps {
+    gap: 8px;
+    border-radius: 0;
+    background: none;
+    padding: 0;
+  }
+  .qd-step {
+    height: 64px;
+    justify-content: flex-start;
+    gap: 12px;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--border);
+    padding: 0 14px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .qd-step[data-current] {
+    background: var(--ui-fill);
+    box-shadow: none;
+  }
+  .qd-step__mark {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+  }
+  .qd-step__mark:not([data-tone]) {
+    box-shadow: inset 0 0 0 1.5px var(--border);
+  }
+  .qd-step__note {
+    display: block;
+    overflow: hidden;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 639.98px) {
+  .qd-step__mark:not([data-tone]) {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) {
+  .qd-dock {
+    width: max-content;
+    max-width: 100%;
+  }
+  .qd-tool {
+    flex: none;
+    flex-direction: row;
+    gap: 8px;
+    padding: 0 13px;
+    font-size: 14px;
+  }
+  .qd-send {
+    padding: 0 16px;
+  }
+}
+
+@media print {
+  /* Broj, kupac i datum već stoje u zaglavlju za štampu. */
+  .quote-detail-print .app-header {
+    display: none;
+  }
+  .qd {
+    display: block;
+    min-height: 0;
+  }
+  .qd-items {
+    container-type: normal;
+  }
+  .qd-items__table {
+    display: block;
+  }
+  .qd-items__list {
+    display: none;
+  }
+  .qd-items__table :is(th, td) {
+    padding-inline: 6px;
+    font-size: 8pt;
+  }
+  .qd-items__table td span {
+    overflow: visible;
+    white-space: normal;
+  }
+  .qd-panel {
+    border-color: #ddd;
+    box-shadow: none;
+  }
+}

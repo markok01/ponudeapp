@@ -119,7 +119,8 @@ export async function establishUserSession(
     },
   });
 
-  const response = redirectTo
+  /* Preusmerenje samo za povratak sa Google-a; forma (POST) očekuje JSON i sama ide dalje. */
+  const response = redirectTo && request.method === "GET"
     ? NextResponse.redirect(new URL(redirectTo, request.url))
     : NextResponse.json({
         ok: true,

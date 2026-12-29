@@ -1,5 +1,5 @@
 import { query, execute, type RowDataPacket } from "@/lib/db";
-import { defaultCurrencyForLocale, normalizeCurrency } from "@/lib/currency";
+import { defaultCurrencyForLocale, normalizeCurrency, type Currency } from "@/lib/currency";
 import {
   CATALOG_THEME_DEFAULT,
   isCatalogThemePreset,
@@ -90,6 +90,20 @@ export async function getAppSettingsFromDb(organizationId: number): Promise<AppS
   };
 }
 
+/** Samo valuta firme, bez logotipa i pečata koji su u istim podešavanjima. */
+export async function getOrgCurrency(organizationId: number): Promise<Currency> {
+  const rows = await query<RowDataPacket[]>(
+    `SELECT setting_key, setting_value FROM org_settings
+     WHERE organization_id = ? AND setting_key IN (?, ?)`,
+    [organizationId, KEYS.locale, KEYS.currency],
+  );
+  const map = new Map(rows.map((r) => [r.setting_key as string, r.setting_value as string]));
+  const stored = map.get(KEYS.currency);
+  return stored
+    ? normalizeCurrency(stored)
+    : defaultCurrencyForLocale(normalizeLocale(map.get(KEYS.locale)));
+}
+
 export async function saveAppSettingsToDb(
   organizationId: number,
   patch: Partial<AppSettings>,
@@ -119,19 +133,9 @@ export async function saveAppSettingsToDb(
     ),
   };
 
-  await execute(
-    `INSERT INTO org_settings (organization_id, setting_key, setting_value) VALUES (?, ?, ?)
-     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
-    [organizationId, KEYS.companyName, next.companyName],
-  );
-
-  await execute(
-    `INSERT INTO org_settings (organization_id, setting_key, setting_value) VALUES (?, ?, ?)
-     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
-    [organizationId, KEYS.logoDataUrl, next.logoDataUrl ?? ""],
-  );
-
   const rows: [string, string][] = [
+    [KEYS.companyName, next.companyName],
+    [KEYS.logoDataUrl, next.logoDataUrl ?? ""],
     [KEYS.taxId, next.taxId],
     [KEYS.address, next.address],
     [KEYS.phone, next.phone],
@@ -142,21 +146,14 @@ export async function saveAppSettingsToDb(
     [KEYS.catalogThemePreset, next.catalogThemePreset],
     [KEYS.catalogColors, JSON.stringify(next.catalogColors)],
   ];
-  for (const [key, value] of rows) {
-    await execute(
-      `INSERT INTO org_settings (organization_id, setting_key, setting_value) VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
-      [organizationId, key, value],
-    );
-  }
+  if (patch.currency !== undefined) rows.push([KEYS.currency, next.currency]);
 
-  if (patch.currency !== undefined) {
-    await execute(
-      `INSERT INTO org_settings (organization_id, setting_key, setting_value) VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
-      [organizationId, KEYS.currency, next.currency],
-    );
-  }
+  await execute(
+    `INSERT INTO org_settings (organization_id, setting_key, setting_value)
+     VALUES ${rows.map(() => "(?, ?, ?)").join(", ")}
+     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
+    rows.flatMap(([key, value]) => [organizationId, key, value]),
+  );
 
   return next;
 }

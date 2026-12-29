@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "@/lib/i18n/locale-provider";
@@ -12,6 +13,12 @@ import {
   promptPwaInstall,
   subscribeInstallPrompt,
 } from "@/lib/pwa-install";
+
+/** Traka je na svakoj strani, a dugme se vidi samo kad može instalacija. */
+const DownloadFileButton = dynamic(
+  () => import("@/components/ui/download-file-button").then((m) => m.DownloadFileButton),
+  { ssr: false },
+);
 
 const DISMISS_KEY = "ponudeapp-pwa-install-dismissed";
 
@@ -55,14 +62,16 @@ export function PwaInstallBanner() {
 
   async function install() {
     const outcome = await promptPwaInstall();
-    if (outcome !== "unavailable") dismiss();
+    if (outcome === "accepted") return;
+    if (outcome === "dismissed") dismiss();
+    throw new Error(outcome);
   }
 
   if (isPublicPath(pathname) || !visible) return null;
 
   return (
-    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 right-3 z-40 mx-auto max-w-lg no-print max-lg:bottom-[max(4.75rem,env(safe-area-inset-bottom))]">
-      <div className="flex items-start gap-3 rounded-[var(--radius)] border border-primary/20 bg-card/95 p-4 shadow-[var(--shadow-card)] backdrop-blur-md">
+    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 right-3 z-40 mx-auto max-w-lg no-print max-lg:bottom-[max(4.75rem,calc(var(--app-bottom-bar)+0.75rem))]">
+      <div className="flex items-start gap-3 ui-pop p-3 pl-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/icons/icon.svg"
@@ -77,17 +86,18 @@ export function PwaInstallBanner() {
             {isIosHint ? t("pwa.iosHint") : t("pwa.installDesc")}
           </p>
           {!isIosHint && canInstall ? (
-            <Button size="sm" className="mt-3" onClick={() => void install()}>
-              <Download className="h-4 w-4" />
-              {t("pwa.install")}
-            </Button>
+            <DownloadFileButton
+              className="mt-3"
+              label={t("pwa.install")}
+              onDownload={install}
+              onDone={() => window.setTimeout(dismiss, 1200)}
+            />
           ) : null}
         </div>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="h-8 w-8 shrink-0"
           onClick={dismiss}
           aria-label={t("common.close")}
         >

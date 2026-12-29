@@ -28,7 +28,7 @@ export function AppLogo({
     <div className={cn("flex items-center gap-3", className)}>
       <div
         className={cn(
-          "app-logo-tile relative flex shrink-0 items-center justify-center rounded-[22%] shadow-[0_2px_12px_rgba(91,141,239,0.35)]",
+          "app-logo-tile relative flex shrink-0 items-center justify-center rounded-[22%]",
           s.box,
         )}
         aria-hidden

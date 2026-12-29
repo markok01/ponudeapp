@@ -49,8 +49,8 @@ export function getPriceListLimit(plan: OrgPlan): number | null {
   return DEFAULT_PRICE_LISTS[plan];
 }
 
-/** PDF → Excel: starter ne, trial/pro/business da. */
-export function isPdfConverterAllowed(plan: OrgPlan): boolean {
+/** Uvoz cenovnika iz PDF-a: starter ne, trial/pro/business da. */
+export function isPdfImportAllowed(plan: OrgPlan): boolean {
   return plan !== "starter";
 }
 

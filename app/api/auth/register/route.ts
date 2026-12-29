@@ -15,8 +15,11 @@ import {
   recordRateLimitFailure,
 } from "@/lib/security/rate-limit";
 import { getRequestSecurityMeta } from "@/lib/security/request-context";
+import { SIGNUP_OPEN } from "@/lib/signup";
 
 export async function POST(request: NextRequest) {
+  if (!SIGNUP_OPEN) return authError(request, "signup_closed", 403);
+
   const meta = getRequestSecurityMeta(request);
   const rateKey = meta.ipAddress ?? "unknown";
   const rateCfg = getSignupRateLimitConfig();

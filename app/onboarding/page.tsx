@@ -2,13 +2,15 @@
 
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ImagePlus, Loader2 } from "lucide-react";
+import { Check, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
+import { errorText, forgetShared } from "@/lib/client-api";
 import { AppLogo } from "@/components/brand/app-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StatusMark } from "@/components/ui/status-mark";
 import { fetchAppSettings, persistAppSettings } from "@/lib/app-settings";
 import { fileToDataUrl, validateLogoFile } from "@/lib/file-to-base64";
 import { useTranslations } from "@/lib/i18n/locale-provider";
@@ -47,6 +49,7 @@ export default function OnboardingPage() {
     });
     const data = (await res.json()) as { error?: string };
     if (!res.ok) throw new Error(data.error ?? t("onboarding.completeFailed"));
+    forgetShared();
     router.replace(redirectTo);
   }
 
@@ -55,7 +58,7 @@ export default function OnboardingPage() {
     try {
       await completeOnboarding("/products");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("onboarding.completeFailed"));
+      toast.error(errorText(error, t("onboarding.completeFailed")));
     } finally {
       setBusy(false);
     }
@@ -116,7 +119,7 @@ export default function OnboardingPage() {
       if (!res.ok) throw new Error(data.error ?? t("lists.createFailed"));
       setStep(3);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("lists.createFailed"));
+      toast.error(errorText(error, t("lists.createFailed")));
     } finally {
       setBusy(false);
     }
@@ -127,19 +130,19 @@ export default function OnboardingPage() {
     try {
       await completeOnboarding("/upload");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("onboarding.completeFailed"));
+      toast.error(errorText(error, t("onboarding.completeFailed")));
       setBusy(false);
     }
   }
 
   return (
     <div className="dashboard-bg flex min-h-[100dvh] items-center justify-center px-4 py-8">
-      <Card className="w-full max-w-lg shadow-[var(--shadow-card)]">
+      <Card className="w-full max-w-lg">
         <CardHeader>
-          <div className="mb-3 flex justify-center">
+          <div className="mb-3 flex">
             <AppLogo size="md" showWordmark={false} />
           </div>
-          <CardTitle>{t("onboarding.title")}</CardTitle>
+          <CardTitle className="text-[26px] tracking-[-0.03em]">{t("onboarding.title")}</CardTitle>
           <CardDescription>
             {step === 1
               ? t("onboarding.step1Hint")
@@ -171,7 +174,7 @@ export default function OnboardingPage() {
                     <span className="text-sm text-muted-foreground">{t("settings.noLogo")}</span>
                   )}
                 </div>
-                <Button type="button" variant="outline" size="sm" asChild>
+                <Button type="button" variant="outline" asChild>
                   <label htmlFor={logoInputId} className="cursor-pointer">
                     <ImagePlus className="h-4 w-4" />
                     {t("settings.uploadLogo")}
@@ -194,9 +197,8 @@ export default function OnboardingPage() {
                 <button
                   key={key}
                   type="button"
-                  className={`rounded-lg border px-3 py-2 text-left text-sm ${
-                    template === key ? "border-primary bg-primary/5" : "border-border"
-                  }`}
+                  aria-pressed={template === key}
+                  className="ui-choice text-sm"
                   onClick={() => setTemplate(key)}
                 >
                   <span className="flex items-center gap-2 font-medium">
@@ -219,7 +221,7 @@ export default function OnboardingPage() {
           <div className="flex flex-wrap gap-2">
             {step === 1 ? (
               <Button type="button" disabled={busy} onClick={() => void saveStep1()}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {busy ? <StatusMark status="running" size={16} /> : null}
                 {t("onboarding.next")}
               </Button>
             ) : null}
@@ -229,7 +231,7 @@ export default function OnboardingPage() {
                   {t("onboarding.back")}
                 </Button>
                 <Button type="button" disabled={busy} onClick={() => void createFromTemplate()}>
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {busy ? <StatusMark status="running" size={16} /> : null}
                   {t("onboarding.next")}
                 </Button>
                 <Button type="button" variant="outline" disabled={busy} onClick={() => void goImportExcel()}>
@@ -245,13 +247,13 @@ export default function OnboardingPage() {
                   setBusy(true);
                   void completeOnboarding("/products").catch((error) => {
                     toast.error(
-                      error instanceof Error ? error.message : t("onboarding.completeFailed"),
+                      errorText(error, t("onboarding.completeFailed")),
                     );
                     setBusy(false);
                   });
                 }}
               >
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {busy ? <StatusMark status="running" size={16} /> : null}
                 {t("onboarding.goProducts")}
               </Button>
             ) : null}
@@ -264,7 +266,7 @@ export default function OnboardingPage() {
                   setBusy(true);
                   void completeOnboarding("/quotes/new").catch((error) => {
                     toast.error(
-                      error instanceof Error ? error.message : t("onboarding.completeFailed"),
+                      errorText(error, t("onboarding.completeFailed")),
                     );
                     setBusy(false);
                   });

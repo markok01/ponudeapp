@@ -1,0 +1,114 @@
+/* Red iznad cenovnika. Meri se širina polja, ne ekrana, jer meni levo može da se sklopi. */
+.pb-box {
+  container: pb / inline-size;
+}
+.pb-bar,
+.pb-find,
+.pb-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pb-bar {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 8px;
+}
+.pb-brand {
+  display: none;
+}
+.pb-acts > .pb-new {
+  order: -1;
+  flex: 1;
+}
+/* Uvoz i izvoz su samo ikone dok nema mesta za natpis. */
+.pb-acts > .pb-icon {
+  width: 44px;
+  padding: 0;
+}
+.pb-icon .pb-text,
+.pb-icon [data-part="text"] {
+  display: none;
+}
+
+@container pb (min-width: 560px) {
+  .pb-brand {
+    display: flex;
+    width: 180px;
+    flex-shrink: 0;
+  }
+  .pb-narrow {
+    display: none;
+  }
+}
+@container pb (min-width: 760px) {
+  .pb-bar {
+    flex-direction: row;
+    align-items: center;
+  }
+  .pb-find {
+    min-width: 0;
+    flex: 1;
+  }
+  .pb-acts {
+    padding-left: 8px;
+    position: relative;
+  }
+  .pb-acts::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    height: 24px;
+    width: 1px;
+    background: var(--border);
+  }
+  .pb-acts > .pb-new {
+    order: 0;
+    flex: none;
+  }
+}
+@container pb (min-width: 960px) {
+  .pb-acts > .pb-icon {
+    width: auto;
+    padding: 0 14px;
+  }
+  .pb-icon .pb-text {
+    display: inline;
+  }
+  .pb-icon [data-part="text"] {
+    display: grid;
+  }
+}
+
+/* Traka za čuvanje: tek kad ima šta da se sačuva, i uvek na ekranu. */
+/* overflow-x: hidden pravi od strane skrol-okvir, pa se traka ne bi lepila za dno ekrana. */
+:root:has(.pb-save) body,
+:root:has(.pb-save) .dashboard-bg {
+  overflow-x: clip;
+}
+.pb-save {
+  position: sticky;
+  bottom: 12px;
+  z-index: 20;
+  animation: pb-save-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (max-width: 767px) {
+  /* Obaveštenja na telefonu idu iznad trake. */
+  :root:has(.pb-save) {
+    --app-dock: 122px;
+  }
+  .pb-save {
+    bottom: calc(var(--app-bottom-bar) + 0.5rem);
+  }
+}
+@keyframes pb-save-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-save {
+    animation: none;
+  }
+}

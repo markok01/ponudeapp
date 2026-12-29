@@ -1,3 +1,4 @@
+import { toDay } from "@/utils/db-day";
 import ExcelJS from "exceljs";
 import { query, type RowDataPacket } from "@/lib/db";
 import { getAppSettingsFromDb } from "@/services/app-settings";
@@ -120,7 +121,7 @@ export async function buildOrganizationExportBuffer(
       q.status,
       q.currency,
       Number(q.total),
-      q.valid_until ? String(q.valid_until).slice(0, 10) : "",
+      toDay(q.valid_until) ?? "",
       String(q.created_at),
       q.note,
     ]),

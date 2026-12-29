@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, CreditCard, Loader2 } from "lucide-react";
+import { Check, CreditCard } from "lucide-react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/client-api";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { StatusMark } from "@/components/ui/status-mark";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import type { OrgPlan } from "@/services/organizations";
 
@@ -52,7 +54,7 @@ export default function BillingPageClient() {
   useEffect(() => {
     void load()
       .catch((error) => {
-        toast.error(error instanceof Error ? error.message : t("billing.loadFailed"));
+        toast.error(errorText(error, t("billing.loadFailed")));
       })
       .finally(() => setLoading(false));
   }, [t]);
@@ -81,7 +83,7 @@ export default function BillingPageClient() {
       toast.success(t("billing.upgraded"));
       await load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("billing.checkoutFailed"));
+      toast.error(errorText(error, t("billing.checkoutFailed")));
     } finally {
       setBusy(null);
     }
@@ -98,7 +100,7 @@ export default function BillingPageClient() {
       if (!res.ok) throw new Error(data.error ?? t("billing.portalFailed"));
       if (data.url) window.location.assign(data.url);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("billing.portalFailed"));
+      toast.error(errorText(error, t("billing.portalFailed")));
     } finally {
       setBusy(null);
     }
@@ -124,21 +126,27 @@ export default function BillingPageClient() {
 
   if (loading) {
     return (
-      <DashboardShell title={t("billing.title")} description={t("common.loading")}>
+      <DashboardShell
+      parent={{ label: t("settings.title"), href: "/settings" }}
+      title={t("billing.title")}
+      description={t("common.loading")}>
         <div className="flex justify-center py-20 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
+          <StatusMark status="running" size={20} />
         </div>
       </DashboardShell>
     );
   }
 
   return (
-    <DashboardShell title={t("billing.title")} description={t("billing.subtitle")}>
-      <div className="mx-auto w-full max-w-3xl space-y-4 sm:space-y-6">
+    <DashboardShell
+      parent={{ label: t("settings.title"), href: "/settings" }}
+      title={t("billing.title")}
+      description={t("billing.subtitle")}>
+      <div className="space-y-3">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5" />
+              <CreditCard className="h-4 w-4 text-muted-foreground" />
               {t("billing.currentPlan")}
             </CardTitle>
             <CardDescription>
@@ -159,7 +167,7 @@ export default function BillingPageClient() {
                 disabled={busy !== null || !status.stripeConfigured}
                 onClick={() => void openPortal()}
               >
-                {busy === "portal" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {busy === "portal" ? <StatusMark status="running" size={16} /> : null}
                 {t("billing.manage")}
               </Button>
             ) : null}
@@ -169,7 +177,7 @@ export default function BillingPageClient() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-3">
           {PAID_PLANS.map((plan) => {
             const current = status?.plan === plan && !status.writeBlocked;
             return (
@@ -198,7 +206,7 @@ export default function BillingPageClient() {
                       }
                       onClick={() => void startCheckout(plan)}
                     >
-                      {busy === plan ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                      {busy === plan ? <StatusMark status="running" size={16} /> : null}
                       {current ? t("billing.current") : t("billing.upgrade")}
                     </Button>
                   ) : (

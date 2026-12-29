@@ -19,11 +19,11 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-[var(--radius)] border border-dashed border-border bg-card/40 px-8 py-14 text-center animate-fade-up",
+        "flex flex-col items-center justify-center px-6 py-14 text-center animate-fade-up",
         className,
       )}
     >
-      <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-muted/50 text-muted-foreground">
+      <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
         <Icon className="h-5 w-5" strokeWidth={1.5} />
       </div>
       <h3 className="text-sm font-semibold tracking-tight text-foreground">{title}</h3>

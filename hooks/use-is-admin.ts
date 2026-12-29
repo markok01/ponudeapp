@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { sharedGet } from "@/lib/client-api";
 
 export type AdminAccessState = "loading" | "admin" | "not-admin";
 
@@ -11,11 +12,10 @@ export function useIsAdmin(): AdminAccessState {
   useEffect(() => {
     let cancelled = false;
 
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((data: { authEnabled?: boolean; user?: { role?: string } | null }) => {
+    sharedGet<{ authEnabled?: boolean; user?: { role?: string } | null }>("/api/auth/me")
+      .then(({ data }) => {
         if (cancelled) return;
-        if (!data.authEnabled) {
+        if (!data?.authEnabled) {
           setState("not-admin");
           return;
         }

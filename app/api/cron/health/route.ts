@@ -16,7 +16,7 @@ function authorized(request: NextRequest): boolean {
   return header === secret;
 }
 
-/** Vercel Cron / ručni watchdog — baza + PDF converter, alarm mail/Slack. */
+/** Vercel Cron / ručni watchdog — baza, alarm mail/Slack. */
 export async function GET(request: NextRequest) {
   if (!authorized(request)) {
     return NextResponse.json({ error: "Nedozvoljeno" }, { status: 401 });

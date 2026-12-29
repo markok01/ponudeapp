@@ -1,11 +1,13 @@
 "use client";
 
+import { IconMotion } from "@/components/icon-motion";
 import { SessionGuard } from "@/components/auth/session-guard";
 import { OnboardingGuard } from "@/components/auth/onboarding-guard";
 import { AppToaster } from "@/components/ui/app-toaster";
 import { LocaleProvider } from "@/lib/i18n/locale-provider";
 import { PwaInstallBanner } from "@/components/pwa/install-banner";
 import { InstallPromptCapture } from "@/components/pwa/install-prompt-capture";
+import { AppNavProvider } from "@/components/layout/app-nav";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { CatalogThemeProvider } from "@/components/theme/catalog-theme-provider";
 
@@ -14,10 +16,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <LocaleProvider>
         <CatalogThemeProvider>
+          <IconMotion />
           <InstallPromptCapture />
           <SessionGuard />
           <OnboardingGuard />
-          {children}
+          <AppNavProvider>{children}</AppNavProvider>
           <PwaInstallBanner />
           <AppToaster />
         </CatalogThemeProvider>

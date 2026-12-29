@@ -1,5 +1,6 @@
 "use client";
 
+import { Card } from "@/components/ui/card";
 import { PublicShell } from "@/components/marketing/public-shell";
 
 export function LegalDocument({
@@ -13,10 +14,10 @@ export function LegalDocument({
 }) {
   return (
     <PublicShell>
-      <article className="mx-auto w-full max-w-3xl px-4 py-14 sm:px-6">
-        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{updated}</p>
-        <div className="mt-10 space-y-8">
+      <article className="mx-auto w-full max-w-[880px] px-3 py-10">
+        <h1 className="pl-2 text-[34px] font-semibold leading-tight tracking-[-0.03em]">{title}</h1>
+        <p className="mt-2 pl-2 text-sm text-muted-foreground">{updated}</p>
+        <Card className="mt-6 space-y-8 p-5 sm:p-9">
           {sections.map((section) => (
             <section key={section.heading}>
               <h2 className="text-lg font-semibold">{section.heading}</h2>
@@ -25,7 +26,7 @@ export function LegalDocument({
               </p>
             </section>
           ))}
-        </div>
+        </Card>
       </article>
     </PublicShell>
   );

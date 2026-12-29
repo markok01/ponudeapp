@@ -76,26 +76,6 @@ function toMysqlUtcDatetime(date: Date): string {
   return date.toISOString().slice(0, 19).replace("T", " ");
 }
 
-/** Admin idle provera u SQL-u — ne zavisi od JS timezone parsiranja. */
-export async function isAdminSessionIdleExpired(sessionRowId: string): Promise<boolean> {
-  const graceRows = await query<RowDataPacket[]>(
-    `SELECT 1 AS ok FROM user_sessions
-     WHERE id = ? AND session_created_at > DATE_SUB(NOW(), INTERVAL 5 MINUTE)
-     LIMIT 1`,
-    [sessionRowId],
-  );
-  if (graceRows[0]) return false;
-
-  const idleMinutes = Math.max(1, Math.ceil(getAdminIdleTimeoutMs() / 60_000));
-  const activeRows = await query<RowDataPacket[]>(
-    `SELECT 1 AS ok FROM user_sessions
-     WHERE id = ? AND last_activity_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)
-     LIMIT 1`,
-    [sessionRowId, idleMinutes],
-  );
-  return !activeRows[0];
-}
-
 export class DeviceLimitError extends Error {
   readonly code = "device_limit" as const;
 
@@ -117,8 +97,127 @@ interface SessionLookupRow extends RowDataPacket {
   device_id: string | null;
 }
 
+const PURGE_EVERY_MS = 10 * 60_000;
+const TOUCH_EVERY_MS = 30_000;
+let lastPurgeAt = 0;
+const touchedAt = new Map<string, number>();
+
+/** Samo čišćenje: istekle sesije ionako odbija svaki upit (`expires_at >= NOW()`). */
 export async function purgeExpiredSessions(): Promise<void> {
-  await execute(`DELETE FROM user_sessions WHERE expires_at < NOW()`);
+  if (Date.now() - lastPurgeAt < PURGE_EVERY_MS) return;
+  lastPurgeAt = Date.now();
+  try {
+    await execute(`DELETE FROM user_sessions WHERE expires_at < NOW()`);
+  } catch (error) {
+    lastPurgeAt = 0;
+    console.error("[auth] purge expired sessions", error);
+  }
+}
+
+interface SessionAccountRow extends RowDataPacket {
+  id: number;
+  email: string;
+  name: string;
+  role: string;
+  active: number;
+  session_version: number | null;
+  organization_id: number | null;
+  org_id: number | null;
+  org_name: string | null;
+  org_status: string | null;
+  org_onboarding: number | null;
+  session_row_id: string | null;
+  session_fresh: number | null;
+  session_active: number | null;
+  session_touched: number | null;
+}
+
+export interface SessionAccount {
+  id: number;
+  email: string;
+  name: string;
+  role: UserRole;
+  active: boolean;
+  sessionVersion: number;
+  organization: {
+    id: number;
+    name: string;
+    suspended: boolean;
+    onboardingCompleted: boolean;
+  } | null;
+  session: { idleExpired: boolean; recentlyTouched: boolean } | null;
+}
+
+/** Nalog, sesija i firma u jednom upitu; ovo se čita pri svakom zahtevu. */
+export async function getSessionAccount(
+  rawSid: string,
+  userId: number,
+): Promise<SessionAccount | null> {
+  const tokenHash = hashSessionToken(rawSid);
+  const legacy = isLegacySessionId(rawSid);
+  const idleMinutes = Math.max(1, Math.ceil(getAdminIdleTimeoutMs() / 60_000));
+  const rows = await query<SessionAccountRow[]>(
+    `SELECT u.id, u.email, u.name, u.role, u.active, u.session_version, u.organization_id,
+            o.id AS org_id, o.name AS org_name, o.status AS org_status,
+            o.onboarding_completed AS org_onboarding,
+            s.id AS session_row_id,
+            s.session_created_at > DATE_SUB(NOW(), INTERVAL 5 MINUTE) AS session_fresh,
+            s.last_activity_at > DATE_SUB(NOW(), INTERVAL ? MINUTE) AS session_active,
+            s.last_activity_at > DATE_SUB(NOW(), INTERVAL 30 SECOND) AS session_touched
+     FROM users u
+     LEFT JOIN user_sessions s
+       ON s.user_id = u.id AND s.expires_at >= NOW()
+       AND ${legacy ? "(s.token_hash = ? OR s.id = ?)" : "s.token_hash = ?"}
+     LEFT JOIN organizations o ON o.id = u.organization_id
+     WHERE u.id = ?
+     ${legacy ? "ORDER BY s.token_hash = ? DESC" : ""}
+     LIMIT 1`,
+    legacy
+      ? [idleMinutes, tokenHash, rawSid, userId, tokenHash]
+      : [idleMinutes, tokenHash, userId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: parseUserRole(row.role),
+    active: Boolean(row.active),
+    sessionVersion: Number(row.session_version ?? 1),
+    organization: row.org_id
+      ? {
+          id: Number(row.org_id),
+          name: row.org_name ?? "",
+          suspended: row.org_status === "suspended",
+          onboardingCompleted: row.org_onboarding !== 0,
+        }
+      : null,
+    session: row.session_row_id
+      ? {
+          idleExpired: !row.session_fresh && !row.session_active,
+          recentlyTouched: Boolean(row.session_touched),
+        }
+      : null,
+  };
+}
+
+/** Beleži aktivnost najviše jednom u pola minuta, ne pri svakom zahtevu. */
+export async function noteSessionActivity(
+  rawSid: string,
+  extendMaxAgeSec?: number,
+): Promise<void> {
+  const key = hashSessionToken(rawSid);
+  const now = Date.now();
+  if (now - (touchedAt.get(key) ?? 0) < TOUCH_EVERY_MS) return;
+  if (touchedAt.size > 2000) touchedAt.clear();
+  touchedAt.set(key, now);
+  try {
+    await touchUserSession(rawSid, extendMaxAgeSec);
+  } catch (error) {
+    touchedAt.delete(key);
+    throw error;
+  }
 }
 
 export async function countActiveSessions(userId: number): Promise<number> {

@@ -10,18 +10,9 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  buildCellMetrics,
-  columnWidthsToStyles,
-  isFluidCatalogPanel,
-  responsiveFontPx,
-  sumColumnWidths,
-  type CellMetrics,
-} from "@/lib/catalog-table-layout";
-import { quoteCatalogColsForCompact } from "@/lib/catalog-mobile-columns";
-import { useMaxMdViewport } from "@/hooks/use-max-md-viewport";
 import { useMaxLgViewport } from "@/hooks/use-max-lg-viewport";
 import {
+  DEFAULT_QUOTE_CATALOG_MOBILE_PREFS,
   loadQuoteCatalogMobilePrefs,
   resolvedMobileHiddenCols,
   saveQuoteCatalogMobilePrefs,
@@ -29,61 +20,42 @@ import {
   type QuoteCatalogMobilePrefs,
 } from "@/lib/quote-catalog-mobile-prefs";
 import {
-  CATALOG_COLUMN_ORDER,
-  type CatalogColumnKey,
-} from "@/lib/quote-workspace-layout";
-import {
-  clamp,
   DEFAULT_QUOTE_WORKSPACE_LAYOUT,
   loadQuoteWorkspaceLayout,
   mergeQuoteWorkspaceLayout,
-  QUOTE_LAYOUT_LIMITS,
   saveQuoteWorkspaceLayout,
-  layoutToStyleVars,
-  shouldHideQuoteIncVatColumn,
-  sumQuoteColumnWidths,
+  type CatalogColumnKey,
+  type CatalogSizedKey,
   type QuoteColumnKey,
   type QuoteWorkspaceLayout,
 } from "@/lib/quote-workspace-layout";
 
 type QuoteWorkspaceLayoutContextValue = {
   layout: QuoteWorkspaceLayout;
-  styleVars: React.CSSProperties;
   catalogPanelWidth: number;
   quotePanelWidth: number;
-  isCatalogFluid: boolean;
-  isQuoteFluid: boolean;
-  catalogColStyles: Record<CatalogColumnKey, string>;
-  quoteColStyles: Record<QuoteColumnKey, string>;
-  catalogTableMinWidth: string | undefined;
-  quoteTableMinWidth: string | undefined;
-  hideQuoteIncVat: boolean;
   isPanelResizing: boolean;
-  catalogHeaderFontPx: number;
-  quoteHeaderFontPx: number;
   setCatalogPanelWidth: (w: number) => void;
   setQuotePanelWidth: (w: number) => void;
   setCatalogPanelPct: (pct: number) => void;
   setPanelResizing: (resizing: boolean) => void;
   reportLivePanelWidths: (catalogPx: number, quotePx: number) => void;
-  resizeCatalogPanelByDelta: (deltaPx: number, containerWidthPx: number) => void;
-  resizeCatalogCol: (key: CatalogColumnKey, deltaPx: number) => void;
-  resizeQuoteCol: (key: QuoteColumnKey, deltaPx: number) => void;
+  /** `shownPx` je širina na ekranu, koja može biti veća od zapamćene. */
+  resizeCatalogCol: (key: CatalogSizedKey, shownPx: number, deltaPx: number) => void;
+  resizeQuoteCol: (key: QuoteColumnKey, shownPx: number, deltaPx: number) => void;
   resizeRowHeight: (deltaPx: number) => void;
-  catalogCellMetrics: (key: CatalogColumnKey) => CellMetrics;
-  quoteCellMetrics: (key: QuoteColumnKey) => CellMetrics;
-  resetLayout: () => void;
   isCompactCatalog: boolean;
-  catalogVisibleKeys: CatalogColumnKey[];
   catalogHiddenKeys: CatalogColumnKey[];
   catalogMobilePrefs: QuoteCatalogMobilePrefs;
-  catalogMobileFocusName: boolean;
   toggleCatalogMobileColumn: (key: CatalogMobileToggleKey) => void;
   setCatalogMobileFocusName: (on: boolean) => void;
 };
 
 const QuoteWorkspaceLayoutContext =
   createContext<QuoteWorkspaceLayoutContextValue | null>(null);
+
+const SAVE_DELAY_MS = 120;
+const NOTHING_HIDDEN: CatalogColumnKey[] = [];
 
 export function QuoteWorkspaceLayoutProvider({
   children,
@@ -92,15 +64,11 @@ export function QuoteWorkspaceLayoutProvider({
 }) {
   const [layout, setLayout] = useState(DEFAULT_QUOTE_WORKSPACE_LAYOUT);
   const [ready, setReady] = useState(false);
-  const [catalogPanelWidth, setCatalogPanelWidth] = useState(0);
-  const [quotePanelWidth, setQuotePanelWidth] = useState(0);
-  const [isPanelResizing, setIsPanelResizing] = useState(false);
-  const isMobileViewport = useMaxMdViewport();
+  const [catalogPanelWidth, setCatalogWidth] = useState(0);
+  const [quotePanelWidth, setQuoteWidth] = useState(0);
+  const [isPanelResizing, setPanelResizing] = useState(false);
   const isCompactCatalog = useMaxLgViewport();
-  const [catalogMobilePrefs, setCatalogMobilePrefs] = useState(
-    loadQuoteCatalogMobilePrefs,
-  );
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [catalogMobilePrefs, setCatalogMobilePrefs] = useState(DEFAULT_QUOTE_CATALOG_MOBILE_PREFS);
   const mobilePrefsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -109,122 +77,81 @@ export function QuoteWorkspaceLayoutProvider({
     setReady(true);
   }, []);
 
-  const persistMobilePrefs = useCallback((prefs: QuoteCatalogMobilePrefs) => {
-    if (mobilePrefsTimer.current) clearTimeout(mobilePrefsTimer.current);
-    mobilePrefsTimer.current = setTimeout(() => {
-      saveQuoteCatalogMobilePrefs(prefs);
-      mobilePrefsTimer.current = null;
-    }, 120);
-  }, []);
-
-  const catalogHiddenKeys = useMemo(
-    () => (isCompactCatalog ? resolvedMobileHiddenCols(catalogMobilePrefs) : []),
-    [isCompactCatalog, catalogMobilePrefs],
-  );
-
-  const catalogVisibleKeys = useMemo(
-    () => CATALOG_COLUMN_ORDER.filter((k) => !catalogHiddenKeys.includes(k)),
-    [catalogHiddenKeys],
-  );
-
-  const toggleCatalogMobileColumn = useCallback(
-    (key: CatalogMobileToggleKey) => {
-      setCatalogMobilePrefs((prev) => {
-        const hidden = new Set(prev.hidden);
-        if (hidden.has(key)) hidden.delete(key);
-        else hidden.add(key);
-        const next = { ...prev, hidden: [...hidden] };
-        persistMobilePrefs(next);
-        return next;
-      });
-    },
-    [persistMobilePrefs],
-  );
-
-  const setCatalogMobileFocusName = useCallback(
-    (on: boolean) => {
-      setCatalogMobilePrefs((prev) => {
-        const next = { ...prev, focusName: on };
-        persistMobilePrefs(next);
-        return next;
-      });
-    },
-    [persistMobilePrefs],
-  );
-
-  const persist = useCallback((next: QuoteWorkspaceLayout) => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      saveQuoteWorkspaceLayout(next);
-      saveTimer.current = null;
-    }, 120);
-  }, []);
-
   useEffect(() => {
     if (!ready || isPanelResizing) return;
-    persist(layout);
-  }, [layout, ready, persist, isPanelResizing]);
+    const timer = setTimeout(() => saveQuoteWorkspaceLayout(layout), SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [layout, ready, isPanelResizing]);
 
-  const setPanelResizing = useCallback((resizing: boolean) => {
-    setIsPanelResizing(resizing);
-  }, []);
-
-  const reportLivePanelWidths = useCallback((catalogPx: number, quotePx: number) => {
-    startTransition(() => {
-      setCatalogPanelWidth((prev) => (prev === catalogPx ? prev : catalogPx));
-      setQuotePanelWidth((prev) => (prev === quotePx ? prev : quotePx));
-    });
-  }, []);
-
-  const setCatalogPanelWidthTracked = useCallback((w: number) => {
-    if (isPanelResizing) return;
-    setCatalogPanelWidth(w);
-  }, [isPanelResizing]);
-
-  const setQuotePanelWidthTracked = useCallback((w: number) => {
-    if (isPanelResizing) return;
-    setQuotePanelWidth(w);
-  }, [isPanelResizing]);
-
-  const layoutCatalogWidth = catalogPanelWidth;
-  const layoutQuoteWidth = quotePanelWidth;
-
-  const patch = useCallback((partial: Partial<QuoteWorkspaceLayout>) => {
-    setLayout((prev) => mergeQuoteWorkspaceLayout({ ...prev, ...partial }));
-  }, []);
-
-  const setCatalogPanelPct = useCallback((pct: number) => {
-    patch({
-      catalogPanelPct: clamp(
-        pct,
-        QUOTE_LAYOUT_LIMITS.catalogPanelPct.min,
-        QUOTE_LAYOUT_LIMITS.catalogPanelPct.max,
-      ),
-    });
-  }, [patch]);
-
-  const resizeCatalogPanelByDelta = useCallback(
-    (deltaPx: number, containerWidthPx: number) => {
-      if (containerWidthPx <= 0) return;
-      setLayout((prev) => {
-        const deltaPct = (deltaPx / containerWidthPx) * 100;
-        return mergeQuoteWorkspaceLayout({
-          ...prev,
-          catalogPanelPct: prev.catalogPanelPct + deltaPct,
-        });
+  const changeMobilePrefs = useCallback(
+    (change: (prev: QuoteCatalogMobilePrefs) => QuoteCatalogMobilePrefs) => {
+      setCatalogMobilePrefs((prev) => {
+        const next = change(prev);
+        if (mobilePrefsTimer.current) clearTimeout(mobilePrefsTimer.current);
+        mobilePrefsTimer.current = setTimeout(
+          () => saveQuoteCatalogMobilePrefs(next),
+          SAVE_DELAY_MS,
+        );
+        return next;
       });
     },
     [],
   );
 
+  const toggleCatalogMobileColumn = useCallback(
+    (key: CatalogMobileToggleKey) =>
+      changeMobilePrefs((prev) => ({
+        ...prev,
+        hidden: prev.hidden.includes(key)
+          ? prev.hidden.filter((k) => k !== key)
+          : [...prev.hidden, key],
+      })),
+    [changeMobilePrefs],
+  );
+
+  const setCatalogMobileFocusName = useCallback(
+    (on: boolean) => changeMobilePrefs((prev) => ({ ...prev, focusName: on })),
+    [changeMobilePrefs],
+  );
+
+  const catalogHiddenKeys = useMemo(
+    () => (isCompactCatalog ? resolvedMobileHiddenCols(catalogMobilePrefs) : NOTHING_HIDDEN),
+    [isCompactCatalog, catalogMobilePrefs],
+  );
+
+  const reportLivePanelWidths = useCallback((catalogPx: number, quotePx: number) => {
+    startTransition(() => {
+      setCatalogWidth(catalogPx);
+      setQuoteWidth(quotePx);
+    });
+  }, []);
+
+  // Dok se razdelnik vuče, širine javlja samo on.
+  const setCatalogPanelWidth = useCallback(
+    (w: number) => {
+      if (!isPanelResizing) setCatalogWidth(w);
+    },
+    [isPanelResizing],
+  );
+  const setQuotePanelWidth = useCallback(
+    (w: number) => {
+      if (!isPanelResizing) setQuoteWidth(w);
+    },
+    [isPanelResizing],
+  );
+
+  const setCatalogPanelPct = useCallback((pct: number) => {
+    setLayout((prev) => mergeQuoteWorkspaceLayout({ ...prev, catalogPanelPct: pct }));
+  }, []);
+
   const resizeCatalogCol = useCallback(
-    (key: CatalogColumnKey, deltaPx: number) => {
+    (key: CatalogSizedKey, shownPx: number, deltaPx: number) => {
       setLayout((prev) =>
         mergeQuoteWorkspaceLayout({
           ...prev,
           catalogCols: {
             ...prev.catalogCols,
-            [key]: prev.catalogCols[key] + deltaPx,
+            [key]: Math.max(shownPx, prev.catalogCols[key]) + deltaPx,
           },
         }),
       );
@@ -232,14 +159,13 @@ export function QuoteWorkspaceLayoutProvider({
     [],
   );
 
-  const resizeQuoteCol = useCallback((key: QuoteColumnKey, deltaPx: number) => {
-    if (key === "actions") return;
+  const resizeQuoteCol = useCallback((key: QuoteColumnKey, shownPx: number, deltaPx: number) => {
     setLayout((prev) =>
       mergeQuoteWorkspaceLayout({
         ...prev,
         quoteCols: {
           ...prev.quoteCols,
-          [key]: prev.quoteCols[key] + deltaPx,
+          [key]: Math.max(shownPx, prev.quoteCols[key]) + deltaPx,
         },
       }),
     );
@@ -247,170 +173,43 @@ export function QuoteWorkspaceLayoutProvider({
 
   const resizeRowHeight = useCallback((deltaPx: number) => {
     setLayout((prev) =>
-      mergeQuoteWorkspaceLayout({
-        ...prev,
-        rowHeightPx: prev.rowHeightPx + deltaPx,
-      }),
+      mergeQuoteWorkspaceLayout({ ...prev, rowHeightPx: prev.rowHeightPx + deltaPx }),
     );
   }, []);
-
-  const resetLayout = useCallback(() => {
-    setLayout(DEFAULT_QUOTE_WORKSPACE_LAYOUT);
-  }, []);
-
-  const isCatalogFluid =
-    isPanelResizing ||
-    isFluidCatalogPanel(layoutCatalogWidth) ||
-    isMobileViewport ||
-    isCompactCatalog;
-  const isQuoteFluid =
-    isPanelResizing ||
-    isFluidCatalogPanel(layoutQuoteWidth) ||
-    isMobileViewport;
-
-  const hideQuoteIncVat = useMemo(
-    () => shouldHideQuoteIncVatColumn(layoutQuoteWidth, layout.quoteCols),
-    [layoutQuoteWidth, layout.quoteCols],
-  );
-
-  const quoteColExclude: QuoteColumnKey[] = hideQuoteIncVat ? ["incVat"] : [];
-
-  const catalogColsForStyles = useMemo(() => {
-    if (!isCompactCatalog) return layout.catalogCols;
-    return quoteCatalogColsForCompact(layout.catalogCols, catalogHiddenKeys);
-  }, [layout.catalogCols, isCompactCatalog, catalogHiddenKeys]);
-
-  const catalogColStyles = useMemo(
-    () =>
-      columnWidthsToStyles(catalogColsForStyles, layoutCatalogWidth, {
-        exclude: catalogHiddenKeys,
-      }),
-    [catalogColsForStyles, layoutCatalogWidth, catalogHiddenKeys],
-  );
-
-  const quoteColStyles = useMemo(
-    () =>
-      columnWidthsToStyles(layout.quoteCols, layoutQuoteWidth, {
-        exclude: quoteColExclude,
-      }),
-    [layout.quoteCols, layoutQuoteWidth, quoteColExclude],
-  );
-
-  const catalogTableMinWidth = useMemo(() => {
-    if (isCatalogFluid) return undefined;
-    return `${sumColumnWidths(layout.catalogCols)}px`;
-  }, [isCatalogFluid, layout.catalogCols]);
-
-  const quoteTableMinWidth = useMemo(() => {
-    if (isQuoteFluid) return undefined;
-    return `${sumQuoteColumnWidths(layout.quoteCols, quoteColExclude)}px`;
-  }, [isQuoteFluid, layout.quoteCols, quoteColExclude]);
-
-  const catalogHeaderFontPx = responsiveFontPx(layoutCatalogWidth, "header");
-  const quoteHeaderFontPx = responsiveFontPx(layoutQuoteWidth, "header");
-
-  const catalogCellMetrics = useCallback(
-    (key: CatalogColumnKey): CellMetrics =>
-      buildCellMetrics(
-        layout.catalogCols[key],
-        layout.rowHeightPx,
-        layoutCatalogWidth,
-        key === "name" ? "name" : "compact",
-      ),
-    [layout.catalogCols, layout.rowHeightPx, layoutCatalogWidth],
-  );
-
-  const quoteCellMetrics = useCallback(
-    (key: QuoteColumnKey): CellMetrics => {
-      if (key === "actions") {
-        return buildCellMetrics(
-          layout.quoteCols.actions,
-          layout.rowHeightPx,
-          layoutQuoteWidth,
-          "compact",
-        );
-      }
-      return buildCellMetrics(
-        layout.quoteCols[key],
-        layout.rowHeightPx,
-        layoutQuoteWidth,
-        key === "name" ? "name" : "compact",
-      );
-    },
-    [layout.quoteCols, layout.rowHeightPx, layoutQuoteWidth],
-  );
-
-  const styleVars = useMemo(
-    () =>
-      layoutToStyleVars(layout, layoutCatalogWidth, layoutQuoteWidth) as React.CSSProperties,
-    [layout, layoutCatalogWidth, layoutQuoteWidth],
-  );
 
   const value = useMemo(
     () => ({
       layout,
-      styleVars,
       catalogPanelWidth,
       quotePanelWidth,
-      isCatalogFluid,
-      isQuoteFluid,
-      hideQuoteIncVat,
-      catalogColStyles,
-      quoteColStyles,
-      catalogTableMinWidth,
-      quoteTableMinWidth,
       isPanelResizing,
-      catalogHeaderFontPx,
-      quoteHeaderFontPx,
-      setCatalogPanelWidth: setCatalogPanelWidthTracked,
-      setQuotePanelWidth: setQuotePanelWidthTracked,
+      setCatalogPanelWidth,
+      setQuotePanelWidth,
       setCatalogPanelPct,
       setPanelResizing,
       reportLivePanelWidths,
-      resizeCatalogPanelByDelta,
       resizeCatalogCol,
       resizeQuoteCol,
       resizeRowHeight,
-      catalogCellMetrics,
-      quoteCellMetrics,
-      resetLayout,
       isCompactCatalog,
-      catalogVisibleKeys,
       catalogHiddenKeys,
       catalogMobilePrefs,
-      catalogMobileFocusName: catalogMobilePrefs.focusName,
       toggleCatalogMobileColumn,
       setCatalogMobileFocusName,
     }),
     [
       layout,
-      styleVars,
       catalogPanelWidth,
       quotePanelWidth,
-      isCatalogFluid,
-      isQuoteFluid,
-      catalogColStyles,
-      quoteColStyles,
-      catalogTableMinWidth,
-      quoteTableMinWidth,
-      hideQuoteIncVat,
       isPanelResizing,
-      catalogHeaderFontPx,
-      quoteHeaderFontPx,
-      setCatalogPanelWidthTracked,
-      setQuotePanelWidthTracked,
+      setCatalogPanelWidth,
+      setQuotePanelWidth,
       setCatalogPanelPct,
-      setPanelResizing,
       reportLivePanelWidths,
-      resizeCatalogPanelByDelta,
       resizeCatalogCol,
       resizeQuoteCol,
       resizeRowHeight,
-      catalogCellMetrics,
-      quoteCellMetrics,
-      resetLayout,
       isCompactCatalog,
-      catalogVisibleKeys,
       catalogHiddenKeys,
       catalogMobilePrefs,
       toggleCatalogMobileColumn,

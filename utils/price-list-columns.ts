@@ -19,6 +19,7 @@ const NAME_KEYS = new Set([
   "naziv",
   "artikal",
   "artiakal",
+  "artial",
   "proizvod",
   "opis",
   "nazivartikla",
@@ -121,7 +122,7 @@ export function isPackColumn(raw: string): boolean {
 
 export function isLikelyPriceRaw(raw: string): boolean {
   const s = raw.trim();
-  if (!s || isPackColumn(s)) return false;
+  if (!/\d/.test(s) || isPackColumn(s)) return false;
   if (/din|rsd|€|eur/i.test(s)) return true;
   const n = parsePriceHint(s);
   if (n == null) return false;
@@ -135,17 +136,35 @@ export function isPdvColumnRaw(raw: string): boolean {
   return n > 0 && n <= 0.25;
 }
 
+export function isMissingCode(code: string): boolean {
+  return /^#|^[-–—/]+$/.test(code.trim());
+}
+
+/**
+ * HoReCa zaglavlje često nema natpis iznad nove šifre (šifra | prazno | artikal).
+ * Kolona između šifre i naziva je tada nova šifra.
+ */
+export function withUnlabelledNova(
+  cols: Partial<Record<ColumnKind, number>>,
+  headerCells: string[],
+): Partial<Record<ColumnKind, number>> {
+  if (cols.novaSifra || !cols.sku || !cols.name) return cols;
+  if (cols.name - cols.sku !== 2 || headerCells[cols.sku]?.trim()) return cols;
+  return { ...cols, novaSifra: cols.sku + 1 };
+}
+
 export function resolveSku(sifra: string, novaSifra: string): string {
   const a = sifra.trim();
   const b = novaSifra.trim();
-  if (b) return b;
-  return a;
+  // „#N/A” u novoj šifri znači da je nema; tada važi stara.
+  if (b && !isMissingCode(b)) return b;
+  return isMissingCode(a) ? "" : a;
 }
 
 export function isHeaderRowCells(cells: string[]): boolean {
   const lower = cells.map((c) => c.toLowerCase()).join(" ");
   const hasSku = lower.includes("šifra") || lower.includes("sifra");
-  const hasName = lower.includes("artikal") || lower.includes("artiakal");
+  const hasName = /artikal|artiakal|artial/.test(lower);
   const hasPrice =
     lower.includes("p.c") || lower.includes("pc") || lower.includes("cena");
   const hasPack = /tr\.?\s*pak/i.test(lower);
@@ -306,7 +325,8 @@ export function isSubBrandRow(
 }
 
 export function parsePriceHint(raw: string): number | null {
-  if (!raw?.trim()) return null;
+  // Bez ijedne cifre nije cena; „PUDINZI” inače sadrži „DIN”.
+  if (!raw || !/\d/.test(raw)) return null;
 
   let s = raw
     .replace(/\s/g, "")

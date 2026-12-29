@@ -1,6 +1,5 @@
 "use client";
 
-import { BookOpen, ListChecks } from "lucide-react";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
@@ -18,48 +17,44 @@ export function QuoteWorkspaceMobileTabs({
   quoteLineCount,
 }: QuoteWorkspaceMobileTabsProps) {
   const t = useTranslations();
+  const tabs = [
+    { id: "catalog" as const, label: t("quotes.catalogTitle") },
+    { id: "quote" as const, label: t("quotes.linesTitle") },
+  ];
 
   return (
     <div
-      className="quote-workspace-mobile-tabs flex shrink-0 gap-1 rounded-xl border border-border/60 bg-muted/40 p-1 lg:hidden"
+      className="relative grid shrink-0 grid-cols-2 rounded-xl bg-[var(--ui-fill)] p-1 lg:hidden"
       role="tablist"
       aria-label={t("quotes.workspaceTabs")}
     >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={active === "catalog"}
+      <span
+        aria-hidden
         className={cn(
-          "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-sm font-semibold transition-colors",
-          active === "catalog"
-            ? "bg-card text-foreground shadow-sm"
-            : "text-muted-foreground",
+          "absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-[9px] bg-card dark:bg-white/15 shadow-[0_1px_3px_rgba(20,23,31,.14)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          active === "quote" && "translate-x-full",
         )}
-        onClick={() => onChange("catalog")}
-      >
-        <BookOpen className="h-4 w-4 shrink-0" aria-hidden />
-        <span className="truncate">{t("quotes.catalogTitle")}</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={active === "quote"}
-        className={cn(
-          "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-sm font-semibold transition-colors",
-          active === "quote"
-            ? "bg-card text-foreground shadow-sm"
-            : "text-muted-foreground",
-        )}
-        onClick={() => onChange("quote")}
-      >
-        <ListChecks className="h-4 w-4 shrink-0" aria-hidden />
-        <span className="truncate">{t("quotes.linesTitle")}</span>
-        {quoteLineCount > 0 ? (
-          <span className="ml-0.5 shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary">
-            {quoteLineCount}
-          </span>
-        ) : null}
-      </button>
+      />
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={active === tab.id}
+          onClick={() => onChange(tab.id)}
+          className={cn(
+            "relative flex h-10 items-center justify-center gap-2 rounded-[9px] px-2 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
+            active === tab.id ? "text-foreground" : "text-muted-foreground",
+          )}
+        >
+          <span className="truncate">{tab.label}</span>
+          {tab.id === "quote" && quoteLineCount > 0 ? (
+            <span key={quoteLineCount} className="ui-tile h-[22px] min-w-[22px] px-1.5 text-[11px]">
+              {quoteLineCount}
+            </span>
+          ) : null}
+        </button>
+      ))}
     </div>
   );
 }

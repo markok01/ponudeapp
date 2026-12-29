@@ -7,7 +7,6 @@ type ResizableColumnHeadProps = {
   children: React.ReactNode;
   align?: "left" | "center" | "right";
   onResize?: (delta: number) => void;
-  rowHeightPx: number;
   headerFontPx: number;
   className?: string;
   resizable?: boolean;
@@ -17,7 +16,6 @@ export function ResizableColumnHead({
   children,
   align = "left",
   onResize,
-  rowHeightPx,
   headerFontPx,
   className,
   resizable = true,
@@ -27,20 +25,20 @@ export function ResizableColumnHead({
   return (
     <th
       className={cn(
-        "catalog-cell catalog-th relative border border-border/50 font-bold",
+        "catalog-cell first:pl-2 sticky top-0 z-10 bg-card font-normal text-muted-foreground",
         align === "center" && "text-center",
         align === "right" && "text-right",
         align === "left" && "text-left",
         className,
       )}
       style={{
-        height: rowHeightPx,
+        height: 30,
         fontSize: headerFontPx,
         paddingTop: 0,
         paddingBottom: 0,
       }}
     >
-      <span className="block truncate px-1">{children}</span>
+      <span className="block truncate px-1 first-letter:uppercase">{children}</span>
       {onResize && resizable ? (
         <span
           role="separator"

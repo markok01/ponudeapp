@@ -1,4 +1,4 @@
-import { query, execute, type RowDataPacket } from "@/lib/db";
+import { query, execute, withTransaction, type RowDataPacket } from "@/lib/db";
 import { normalizeCurrency, type Currency } from "@/lib/currency";
 import type { PriceListRecord, PriceListTemplate, Product } from "@/types";
 
@@ -15,7 +15,7 @@ interface PriceListRow extends RowDataPacket {
   updated_count: number;
   skipped_count: number;
   removed_count: number;
-  snapshot_json: string | null;
+  has_snapshot?: number;
   uploaded_at: string;
   product_count?: number;
 }
@@ -40,13 +40,17 @@ function mapPriceList(row: PriceListRow): PriceListRecord {
     updated_count: Number(row.updated_count ?? 0),
     skipped_count: Number(row.skipped_count ?? 0),
     removed_count: Number(row.removed_count ?? 0),
-    has_snapshot: Boolean(row.snapshot_json && row.snapshot_json.length > 2),
+    has_snapshot: Boolean(row.has_snapshot),
     uploaded_at: row.uploaded_at,
   };
 }
 
+/** Snapshot je ceo stari cenovnik, pa se čita samo kad se vraća (getPriceListSnapshot). */
 const LIST_SELECT = `
-  SELECT pl.*,
+  SELECT pl.id, pl.name, pl.template, pl.currency, pl.file_name, pl.active, pl.archived_at,
+         pl.row_count, pl.inserted_count, pl.updated_count, pl.skipped_count, pl.removed_count,
+         pl.uploaded_at,
+         COALESCE(LENGTH(pl.snapshot_json), 0) > 2 AS has_snapshot,
          (SELECT COUNT(*) FROM products p
           WHERE p.price_list_id = pl.id AND p.active = 1) AS product_count
   FROM price_lists pl
@@ -78,26 +82,29 @@ export async function countPriceLists(organizationId: number): Promise<number> {
 export async function getPriceListById(
   organizationId: number,
   id: number,
-): Promise<(PriceListRecord & { snapshot: ProductSnapshot[] | null }) | null> {
+): Promise<PriceListRecord | null> {
   const rows = await query<PriceListRow[]>(
     `${LIST_SELECT} WHERE pl.id = ? AND pl.organization_id = ?`,
     [id, organizationId],
   );
-  if (!rows[0]) return null;
+  return rows[0] ? mapPriceList(rows[0]) : null;
+}
 
-  let snapshot: ProductSnapshot[] | null = null;
-  if (rows[0].snapshot_json) {
-    try {
-      snapshot = JSON.parse(rows[0].snapshot_json) as ProductSnapshot[];
-    } catch {
-      snapshot = null;
-    }
+async function getPriceListSnapshot(
+  organizationId: number,
+  id: number,
+): Promise<ProductSnapshot[] | null> {
+  const rows = await query<RowDataPacket[]>(
+    `SELECT snapshot_json FROM price_lists WHERE id = ? AND organization_id = ?`,
+    [id, organizationId],
+  );
+  try {
+    return rows[0]?.snapshot_json
+      ? (JSON.parse(rows[0].snapshot_json as string) as ProductSnapshot[])
+      : null;
+  } catch {
+    return null;
   }
-
-  return {
-    ...mapPriceList(rows[0]),
-    snapshot,
-  };
 }
 
 export async function getActivePriceList(
@@ -319,8 +326,8 @@ export async function rollbackPriceListSnapshot(
   organizationId: number,
   id: number,
 ): Promise<{ restored: number }> {
-  const record = await getPriceListById(organizationId, id);
-  if (!record?.snapshot?.length) {
+  const snapshot = await getPriceListSnapshot(organizationId, id);
+  if (!snapshot?.length) {
     throw new Error("Snapshot nije dostupan za ovaj uvoz");
   }
 
@@ -328,9 +335,7 @@ export async function rollbackPriceListSnapshot(
     "@/services/products"
   );
 
-  await replaceProductCatalog(organizationId, id);
-
-  const rows = record.snapshot.map((p, index) => ({
+  const rows = snapshot.map((p, index) => ({
     sku: p.sku,
     name: p.name,
     category: p.category,
@@ -341,7 +346,11 @@ export async function rollbackPriceListSnapshot(
     active: p.active,
   }));
 
-  await bulkUpsertProductsBySku(organizationId, id, rows);
+  /* Zajedno ili nikako: prekid na pola ne sme da ostavi prazan cenovnik. */
+  await withTransaction(async (connection) => {
+    await replaceProductCatalog(organizationId, id, connection);
+    await bulkUpsertProductsBySku(organizationId, id, rows, connection);
+  });
 
   return { restored: rows.length };
 }
@@ -364,23 +373,19 @@ export async function computeImportDiff(
     const existing = currentBySku.get(sku);
     if (!existing) {
       added++;
-      if (sampleAdded.length < 5) {
-        sampleAdded.push({ sku, name: row.name, price: row.price });
-      }
+      sampleAdded.push({ sku, name: row.name, price: row.price });
     } else if (
       existing.name !== row.name.trim() ||
       Math.abs(existing.price - row.price) > 0.001 ||
       (existing.category ?? "") !== (row.category?.trim() ?? "")
     ) {
       updated++;
-      if (sampleUpdated.length < 5) {
-        sampleUpdated.push({
-          sku,
-          name: row.name,
-          oldPrice: existing.price,
-          newPrice: row.price,
-        });
-      }
+      sampleUpdated.push({
+        sku,
+        name: row.name,
+        oldPrice: existing.price,
+        newPrice: row.price,
+      });
     } else {
       unchanged++;
     }
@@ -392,13 +397,11 @@ export async function computeImportDiff(
     if (!product.active) continue;
     if (!incomingSkus.has(product.sku)) {
       removed++;
-      if (sampleRemoved.length < 5) {
-        sampleRemoved.push({
-          sku: product.sku,
-          name: product.name,
-          price: product.price,
-        });
-      }
+      sampleRemoved.push({
+        sku: product.sku,
+        name: product.name,
+        price: product.price,
+      });
     }
   }
 

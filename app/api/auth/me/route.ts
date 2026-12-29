@@ -2,14 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   createSessionToken,
   getSessionMaxAgeSec,
-  getSessionUser,
+  getSessionContext,
   isAuthEnabled,
   isRememberSession,
   parseSessionToken,
   sessionCookieOptions,
   SESSION_COOKIE,
 } from "@/lib/auth";
-import { getOrganizationById } from "@/services/organizations";
 
 export async function GET(request: NextRequest) {
   const authEnabled = isAuthEnabled();
@@ -20,17 +19,9 @@ export async function GET(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
 
   try {
-    const user = await getSessionUser(token);
-    const org = user
-      ? await getOrganizationById(user.organizationId)
-      : null;
-    const organization = org
-      ? {
-          id: org.id,
-          name: org.name,
-          onboardingCompleted: org.onboarding_completed,
-        }
-      : null;
+    const session = await getSessionContext(token);
+    const user = session?.user ?? null;
+    const organization = session?.organization ?? null;
 
     if (process.env.AUTH_DEBUG === "1") {
       const payload = parseSessionToken(token);

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { AppLogo } from "@/components/brand/app-logo";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { AuthPageChrome } from "@/components/auth/auth-page-chrome";
+import { StatusMark } from "@/components/ui/status-mark";
 import { authApiMessage } from "@/lib/auth-api-error";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 
@@ -109,12 +109,12 @@ export default function InviteAcceptClient() {
   return (
     <AuthPageChrome>
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <Card className="w-full max-w-md shadow-[var(--shadow-card)]">
+      <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex justify-center">
             <AppLogo size="lg" showWordmark={false} />
           </div>
-          <CardTitle>{t("auth.inviteTitle")}</CardTitle>
+          <CardTitle className="text-[26px] tracking-[-0.03em]">{t("auth.inviteTitle")}</CardTitle>
           <CardDescription>
             {preview
               ? t("auth.inviteSubtitle", { company: preview.companyName })
@@ -124,7 +124,7 @@ export default function InviteAcceptClient() {
         <CardContent>
           {loading ? (
             <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <StatusMark status="running" size={24} className="text-muted-foreground" />
             </div>
           ) : error ? (
             <div className="space-y-4 text-center">
@@ -173,7 +173,7 @@ export default function InviteAcceptClient() {
                 />
               </div>
               <Button type="submit" className="w-full" disabled={saving}>
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {saving ? <StatusMark status="running" size={16} /> : null}
                 {t("auth.inviteAccept")}
               </Button>
             </form>

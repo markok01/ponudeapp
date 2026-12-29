@@ -12,12 +12,102 @@ type SqlParams = (string | number | boolean | null | Date)[];
 
 export type { PoolConnection, ResultSetHeader, RowDataPacket };
 
-let pool: Pool | null = null;
+/** U razvoju se modul ponovo učitava posle svake izmene; veze moraju da ostanu iste. */
+const shared = globalThis as typeof globalThis & { ponudeappPool?: Pool };
 let schemaReady: Promise<void> | null = null;
+
+/**
+ * Kolone koje dodaju migracije ispod. Nova migracija mora da se upiše i ovde,
+ * inače se na bazi koja je već sređena neće ni pokrenuti.
+ */
+const EXPECTED_COLUMNS: Record<string, string[]> = {
+  organizations: ["stripe_customer_id", "stripe_subscription_id", "onboarding_completed"],
+  users: ["organization_id", "session_version", "email_verified_at", "google_sub"],
+  user_sessions: [
+    "token_hash",
+    "device_label",
+    "user_agent",
+    "ip_address",
+    "geo_city",
+    "geo_country",
+    "geo_country_code",
+    "device_id",
+    "trust_score",
+    "trust_level",
+    "last_activity_at",
+    "session_created_at",
+  ],
+  user_known_devices: ["device_id"],
+  auth_rate_limits: ["key_hash"],
+  security_audit_log: ["action", "prev_hash", "entry_hash", "suspicious_flag"],
+  password_reset_tokens: ["token_hash"],
+  email_verification_tokens: ["token_hash"],
+  organization_invites: ["token_hash"],
+  stripe_events: ["processed_at"],
+  org_settings: ["setting_value"],
+  app_settings: ["organization_id"],
+  price_lists: ["organization_id", "template", "currency", "archived_at"],
+  products: ["organization_id", "price_list_id", "pdv_percent", "sort_order", "measure_unit"],
+  customers: ["organization_id"],
+  quotes: [
+    "organization_id",
+    "quote_number",
+    "note",
+    "valid_until",
+    "currency",
+    "status",
+    "customer_id",
+  ],
+  quote_items: [
+    "qty",
+    "snap_sku",
+    "snap_name",
+    "snap_category",
+    "snap_unit_price",
+    "snap_pdv_percent",
+    "snap_measure_unit",
+  ],
+  org_activity_log: ["organization_id"],
+};
+
+const EXPECTED_INDEXES = ["products.uk_products_org_list_sku", "quotes.uk_quotes_org_number"];
+/** Stari ključevi koje migracije skidaju. */
+const DROPPED_INDEXES = [
+  "products.sku",
+  "products.uk_products_org_sku",
+  "quotes.quote_number",
+  "quotes.idx_quotes_quote_number",
+];
+
+/** Jedno čitanje umesto stotinak provera pri svakom buđenju servera. */
+async function schemaIsCurrent(p: Pool): Promise<boolean> {
+  try {
+    const [rows] = await p.query<RowDataPacket[]>(
+      `SELECT 'column' AS kind, TABLE_NAME AS tbl, COLUMN_NAME AS name
+       FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+       UNION ALL
+       SELECT DISTINCT 'index' AS kind, TABLE_NAME AS tbl, INDEX_NAME AS name
+       FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE()`,
+    );
+    const found = new Set(rows.map((r) => `${r.kind}:${r.tbl}.${r.name}`));
+    return (
+      Object.entries(EXPECTED_COLUMNS).every(([table, columns]) =>
+        columns.every((column) => found.has(`column:${table}.${column}`)),
+      ) &&
+      EXPECTED_INDEXES.every((index) => found.has(`index:${index}`)) &&
+      !DROPPED_INDEXES.some((index) => found.has(`index:${index}`))
+    );
+  } catch (error) {
+    if (isConnectionError(error)) throw error;
+    return false;
+  }
+}
 
 async function ensureSchema(p: Pool): Promise<void> {
   if (!schemaReady) {
     schemaReady = (async () => {
+      if (await schemaIsCurrent(p)) return;
+
       const columnMigrations = [
         `ALTER TABLE products ADD COLUMN pdv_percent DECIMAL(5, 2) NOT NULL DEFAULT 20.00 AFTER price`,
         `ALTER TABLE products ADD COLUMN sort_order INT NOT NULL DEFAULT 0 AFTER pdv_percent`,
@@ -201,7 +291,11 @@ async function ensureSchema(p: Pool): Promise<void> {
       }
 
       await ensureOrganizationsSchema(p);
-    })();
+    })().catch((error) => {
+      /* Baza nedostupna na trenutak: sledeći zahtev mora da pokuša ponovo. */
+      schemaReady = null;
+      throw error;
+    });
   }
   await schemaReady;
 }
@@ -210,6 +304,18 @@ function mysqlCode(error: unknown): string {
   return error && typeof error === "object" && "code" in error
     ? String((error as { code: string }).code)
     : "";
+}
+
+const CONNECTION_ERRORS = new Set([
+  "PROTOCOL_CONNECTION_LOST",
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "EPIPE",
+  "ETIMEDOUT",
+]);
+
+function isConnectionError(error: unknown): boolean {
+  return CONNECTION_ERRORS.has(mysqlCode(error));
 }
 
 async function runIgnore(
@@ -787,10 +893,7 @@ function buildPoolOptions(): PoolOptions {
 }
 
 export function getPool(): Pool {
-  if (!pool) {
-    pool = mysql.createPool(buildPoolOptions());
-  }
-  return pool;
+  return (shared.ponudeappPool ??= mysql.createPool(buildPoolOptions()));
 }
 
 export async function query<T extends RowDataPacket[]>(
@@ -799,8 +902,15 @@ export async function query<T extends RowDataPacket[]>(
 ): Promise<T> {
   const p = getPool();
   await ensureSchema(p);
-  const [rows] = await p.query<T>(sql, params);
-  return rows;
+  try {
+    const [rows] = await p.query<T>(sql, params);
+    return rows;
+  } catch (error) {
+    /* Baza je zatvorila vezu koja je dugo stajala: čitanje sme da se ponovi. */
+    if (!isConnectionError(error) || !/^\s*SELECT\b/i.test(sql)) throw error;
+    const [rows] = await p.query<T>(sql, params);
+    return rows;
+  }
 }
 
 export async function execute(
@@ -824,11 +934,16 @@ export async function withTransaction<T>(
     await connection.beginTransaction();
     const result = await fn(connection);
     await connection.commit();
+    connection.release();
     return result;
   } catch (error) {
-    await connection.rollback();
+    try {
+      await connection.rollback();
+      connection.release();
+    } catch {
+      /* Veza je pukla: ne vraćaj je u upotrebu, a javi prvu grešku. */
+      connection.destroy();
+    }
     throw error;
-  } finally {
-    connection.release();
   }
 }

@@ -1,34 +1,42 @@
 "use client";
 
-import {
-  ResizableColumnHead as CatalogResizableColumnHead,
-} from "@/components/catalog/resizable-column-head";
-import { useQuoteWorkspaceLayout } from "@/components/quotes/quote-workspace-layout-context";
+import { usePointerDrag } from "@/hooks/use-pointer-drag";
+import { useTranslations } from "@/lib/i18n/locale-provider";
+import { cn } from "@/lib/utils";
 
-type QuoteResizableColumnHeadProps = {
-  children: React.ReactNode;
-  className?: string;
-  align?: "left" | "center" | "right";
-  onResize: (deltaPx: number) => void;
-  /** Cenovnik u levom panelu; inače tabela stavki ponude. */
-  variant?: "catalog" | "quote";
-  resizable?: boolean;
-};
-
+/** Zaglavlje kolone; ivica između dve kolone se hvata i vuče. */
 export function ResizableColumnHead({
-  variant = "catalog",
-  ...props
-}: QuoteResizableColumnHeadProps) {
-  const { layout, catalogHeaderFontPx, quoteHeaderFontPx } =
-    useQuoteWorkspaceLayout();
-  const headerFontPx =
-    variant === "catalog" ? catalogHeaderFontPx : quoteHeaderFontPx;
+  children,
+  align = "left",
+  onResize,
+}: {
+  children: React.ReactNode;
+  align?: "left" | "center" | "right";
+  onResize?: (deltaPx: number) => void;
+}) {
+  const t = useTranslations();
+  const { onPointerDown } = usePointerDrag("x", (d) => onResize?.(d), Boolean(onResize));
 
   return (
-    <CatalogResizableColumnHead
-      rowHeightPx={layout.rowHeightPx}
-      headerFontPx={headerFontPx}
-      {...props}
-    />
+    <div
+      role="columnheader"
+      className={cn(
+        "relative flex h-full min-w-0 items-center gap-1",
+        align === "center" && "justify-center",
+        align === "right" && "justify-end",
+      )}
+    >
+      {children}
+      {onResize ? (
+        <span
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t("quotes.resizeColumn")}
+          title={t("quotes.resizeColumn")}
+          className="qw-col-handle"
+          onPointerDown={onPointerDown}
+        />
+      ) : null}
+    </div>
   );
 }

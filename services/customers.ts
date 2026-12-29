@@ -1,5 +1,5 @@
 import { execute, query, type RowDataPacket } from "@/lib/db";
-import type { Customer, CustomerInput } from "@/types";
+import type { Customer, CustomerInput, CustomerQuote, CustomerWithQuotes } from "@/types";
 
 interface CustomerRow extends RowDataPacket {
   id: number;
@@ -32,8 +32,19 @@ function mapCustomer(row: CustomerRow): Customer {
 
 const SELECT = `
   SELECT c.*,
-         (SELECT COUNT(*) FROM quotes q WHERE q.customer_id = c.id) AS quote_count
+         (SELECT COUNT(*) FROM quotes q
+          WHERE q.customer_id = c.id AND q.organization_id = c.organization_id) AS quote_count
   FROM customers c
+`;
+
+/** Za ceo spisak ponude se broje odjednom, ne posebno za svakog kupca. */
+const SELECT_ALL = `
+  SELECT c.*, COALESCE(counts.quote_count, 0) AS quote_count
+  FROM customers c
+  LEFT JOIN (
+    SELECT customer_id, COUNT(*) AS quote_count
+    FROM quotes WHERE organization_id = ? GROUP BY customer_id
+  ) counts ON counts.customer_id = c.id
 `;
 
 export async function listCustomers(
@@ -43,16 +54,46 @@ export async function listCustomers(
   const q = search?.trim();
   const rows = await query<CustomerRow[]>(
     q
-      ? `${SELECT}
+      ? `${SELECT_ALL}
          WHERE c.organization_id = ?
            AND (c.name LIKE ? OR c.tax_id LIKE ? OR c.email LIKE ?)
          ORDER BY c.name ASC`
-      : `${SELECT} WHERE c.organization_id = ? ORDER BY c.name ASC`,
+      : `${SELECT_ALL} WHERE c.organization_id = ? ORDER BY c.name ASC`,
     q
-      ? [organizationId, `%${q}%`, `%${q}%`, `%${q}%`]
-      : [organizationId],
+      ? [organizationId, organizationId, `%${q}%`, `%${q}%`, `%${q}%`]
+      : [organizationId, organizationId],
   );
   return rows.map(mapCustomer);
+}
+
+interface CustomerQuoteRow extends RowDataPacket, CustomerQuote {
+  customer_id: number;
+}
+
+/** Spisak za stranicu Kupci: uz svakog kupca i kad su napravljene njegove ponude. */
+export async function listCustomersWithQuotes(
+  organizationId: number,
+  search?: string,
+): Promise<CustomerWithQuotes[]> {
+  const [customers, quotes] = await Promise.all([
+    listCustomers(organizationId, search),
+    query<CustomerQuoteRow[]>(
+      `SELECT id, customer_id, quote_number, created_at FROM quotes
+       WHERE organization_id = ? AND customer_id IS NOT NULL
+       ORDER BY created_at DESC, id DESC`,
+      [organizationId],
+    ),
+  ]);
+  const byCustomer = new Map<number, CustomerQuote[]>();
+  for (const { id, customer_id, quote_number, created_at } of quotes) {
+    const list = byCustomer.get(customer_id) ?? [];
+    list.push({ id, quote_number, created_at });
+    byCustomer.set(customer_id, list);
+  }
+  return customers.map((customer) => ({
+    ...customer,
+    quotes: byCustomer.get(customer.id) ?? [],
+  }));
 }
 
 export async function getCustomerById(

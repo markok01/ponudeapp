@@ -1,0 +1,107 @@
+.start-button {
+  --sb-back: #18181b;
+  --sb-front: #ffffff;
+  position: relative;
+  flex-shrink: 0;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--sb-back);
+  color: var(--sb-front);
+  font-size: 14px;
+  font-weight: 600;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s ease-out;
+}
+.dark .start-button {
+  --sb-back: #ffffff;
+  --sb-front: #18181b;
+}
+.start-button:focus-visible {
+  outline: 2px solid var(--sb-back);
+  outline-offset: 2px;
+}
+.start-button:active {
+  transform: scale(0.97);
+}
+.start-button__text {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  padding: 0 52px 0 16px;
+  white-space: nowrap;
+}
+/* Isti natpis u obrnutoj boji; vidi se samo tamo dokle je pločica stigla. */
+.start-button__tile {
+  position: absolute;
+  inset: 0;
+  background: var(--sb-front);
+  color: var(--sb-back);
+  clip-path: inset(6px 6px 6px calc(100% - 38px) round 8px);
+  transition: clip-path 0.42s cubic-bezier(0.3, 1, 0.4, 1);
+}
+.start-button__arrows {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+}
+.start-button__arrows svg {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 16px;
+  height: 16px;
+  transition: transform 0.42s cubic-bezier(0.3, 1, 0.4, 1);
+}
+.start-button__arrows svg:first-child {
+  transform: translateX(-28px);
+}
+
+.start-button:active .start-button__tile,
+.start-button[data-going] .start-button__tile {
+  clip-path: inset(2px round 10px);
+}
+.start-button:active svg:first-child,
+.start-button[data-going] svg:first-child {
+  transform: none;
+}
+.start-button:active svg:last-child,
+.start-button[data-going] svg:last-child {
+  transform: translateX(28px);
+}
+@media (hover: hover) {
+  .start-button:hover .start-button__tile {
+    clip-path: inset(2px round 10px);
+  }
+  .start-button:hover svg:first-child {
+    transform: none;
+  }
+  .start-button:hover svg:last-child {
+    transform: translateX(28px);
+  }
+}
+
+.start-button[data-ready] .start-button__arrows {
+  animation: start-button-nudge 0.5s ease-out;
+}
+@keyframes start-button-nudge {
+  40% {
+    transform: translateX(5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-button,
+  .start-button__tile,
+  .start-button__arrows svg {
+    transition: none;
+  }
+  .start-button[data-ready] .start-button__arrows {
+    animation: none;
+  }
+}

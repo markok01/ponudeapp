@@ -18,6 +18,7 @@ import {
   type Currency,
 } from "@/lib/currency";
 import { useLocale, useTranslations } from "@/lib/i18n/locale-provider";
+import { SIGNUP_OPEN } from "@/lib/signup";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/utils/format";
 
@@ -62,10 +63,10 @@ export function PricingGrid({ highlight = "pro" }: { highlight?: (typeof PLANS)[
           id="marketing-currency"
           value={currency}
           onChange={setCurrency}
-          className="h-9 sm:w-52"
+          className="sm:w-52"
         />
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-3">
         {PLANS.map((plan) => {
           const featured = plan === highlight;
           return (
@@ -73,18 +74,18 @@ export function PricingGrid({ highlight = "pro" }: { highlight?: (typeof PLANS)[
               key={plan}
               className={cn(
                 "flex flex-col",
-                featured && "border-primary/40 shadow-[0_16px_40px_rgba(91,141,239,0.12)]",
+                featured && "border-foreground",
               )}
             >
               <CardHeader>
                 {featured ? (
-                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-primary">
+                  <p className="mb-1 text-xs font-medium text-muted-foreground">
                     {t("marketing.popular")}
                   </p>
                 ) : null}
                 <CardTitle>{t(`billing.plan.${plan}`)}</CardTitle>
                 <CardDescription>
-                  <span className="text-2xl font-semibold text-foreground">
+                  <span className="text-[26px] font-semibold tracking-[-0.03em] text-foreground">
                     {formatCurrency(PLAN_PRICES[plan][currency], currency)}
                   </span>
                   <span className="ml-1 text-muted-foreground">{t("marketing.perMonth")}</span>
@@ -99,9 +100,11 @@ export function PricingGrid({ highlight = "pro" }: { highlight?: (typeof PLANS)[
                     </li>
                   ))}
                 </ul>
-                <Button asChild className="mt-auto w-full" variant={featured ? "default" : "outline"}>
-                  <Link href="/register">{t("marketing.ctaStartTrial")}</Link>
-                </Button>
+                {SIGNUP_OPEN ? (
+                  <Button asChild className="mt-auto w-full" variant={featured ? "default" : "outline"}>
+                    <Link href="/register">{t("marketing.ctaStartTrial")}</Link>
+                  </Button>
+                ) : null}
               </CardContent>
             </Card>
           );

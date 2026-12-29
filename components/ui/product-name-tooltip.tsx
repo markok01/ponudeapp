@@ -46,16 +46,13 @@ export function ProductNameTooltip({
   const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [visible, setVisible] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  /** Red liste nosi samo naziv; oblačić nastaje tek kad se prvi put otvori. */
+  const [opened, setOpened] = useState(false);
   const [placement, setPlacement] = useState<{
     top: number;
     left: number;
     above: boolean;
   }>({ top: 0, left: 0, above: true });
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const clearTimers = useCallback(() => {
     if (showTimer.current) {
@@ -83,6 +80,7 @@ export function ProductNameTooltip({
     if (!anchor || disabled || !text.trim()) return;
     if (!measureTruncated(anchor)) return;
     updatePlacement();
+    setOpened(true);
     setVisible(true);
   }, [disabled, text, updatePlacement]);
 
@@ -104,10 +102,8 @@ export function ProductNameTooltip({
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
-    if (!anchor) return;
-    const ro = new ResizeObserver(() => {
-      if (visible) updatePlacement();
-    });
+    if (!anchor || !visible) return;
+    const ro = new ResizeObserver(() => updatePlacement());
     ro.observe(anchor);
     const inner = anchor.firstElementChild;
     if (inner) ro.observe(inner);
@@ -128,7 +124,7 @@ export function ProductNameTooltip({
   }, [visible, updatePlacement]);
 
   const tooltip =
-    mounted && typeof document !== "undefined"
+    opened
       ? createPortal(
           <AnimatePresence>
             {visible ? (

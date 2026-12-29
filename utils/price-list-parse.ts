@@ -1,8 +1,9 @@
 import ExcelJS from "exceljs";
-import type { PriceListImportResult, PriceListRow } from "@/types/price-list";
+import type { PriceListImportResult, PriceListIssue, PriceListRow } from "@/types/price-list";
+import { priceListFromPdf } from "@/utils/pdf-price-list";
+import { readPdfTables } from "@/utils/pdf-table";
+import { relevantIssues, separateDuplicates, type FoundProduct } from "@/utils/price-list-duplicates";
 import {
-  catalogHeaderRowValues,
-  catalogRowToExcelValues,
   logCatalogImportDebug,
   validateCatalogImportRow,
   type CatalogImportWarning,
@@ -13,10 +14,12 @@ import {
   HORECA_COMPACT_COLS,
   isPureColumnHeaderRow,
   HORECA_WIDE_COLS,
+  isCatalogColumnLabel,
   isHeaderRowCells,
   isLikelyPriceRaw,
   rowLooksLikeProductLine,
   isPackColumn,
+  isMissingCode,
   isPdvColumnRaw,
   isPdvValueAsPrice,
   isSubBrandRow,
@@ -25,6 +28,7 @@ import {
   parsePriceHint,
   resolveSku,
   sanitizePriceListRow,
+  withUnlabelledNova,
   type ColumnKind,
 } from "@/utils/price-list-columns";
 import { detectHorecaBrandFromExcelRow, excelCellText } from "@/utils/horeca-excel-brand-detect";
@@ -205,7 +209,7 @@ function adjustColsForImplicitNova(
   mapped: Partial<Record<ColumnKind, number>>,
   cells: string[],
 ): Partial<Record<ColumnKind, number>> {
-  if (headerHasNovaColumn(cells) || mapped.sku !== 1 || mapped.name !== 2) {
+  if (mapped.novaSifra || headerHasNovaColumn(cells) || mapped.sku !== 1 || mapped.name !== 2) {
     return mapped;
   }
 
@@ -224,7 +228,10 @@ function adjustColsForImplicitNova(
 function colsFromHeader(cells: string[]): Partial<Record<ColumnKind, number>> | null {
   const nonEmpty = cells.filter((c) => c != null && c.trim() !== "");
   if (!isHeaderRowCells(nonEmpty)) return null;
-  const mapped = adjustColsForImplicitNova(buildHeaderMap(cells), nonEmpty);
+  const mapped = adjustColsForImplicitNova(
+    withUnlabelledNova(buildHeaderMap(cells), cells),
+    nonEmpty,
+  );
   if (!mapped.name || !mapped.price) return null;
 
   const pdv =
@@ -412,12 +419,13 @@ function parseExcelSheet(
   sheet: ExcelJS.Worksheet,
   initialCols: Partial<Record<ColumnKind, number>>,
   state: SheetParseState,
-): { rows: PriceListRow[]; warnings: CatalogImportWarning[] } {
+): { found: FoundProduct[]; issues: PriceListIssue[]; warnings: CatalogImportWarning[] } {
   let cols = { ...initialCols };
   const skuCol = () => cols.sku ?? 1;
   const novaCol = () => cols.novaSifra;
 
-  const rows: PriceListRow[] = [];
+  const found: FoundProduct[] = [];
+  const issues: PriceListIssue[] = [];
   const warnings: CatalogImportWarning[] = [];
   let sheetHeaderMapped = false;
   const isHoreca = sheetLooksLikeHoreca(sheet);
@@ -444,6 +452,13 @@ function parseExcelSheet(
       continue;
     }
 
+    /* Naslov grupe upisan u red zaglavlja: šifra | artikal | ZANETTI | tr.pak. | PDV */
+    const others = cellList.filter((c) => !isCatalogColumnLabel(c));
+    if (others.length === 1 && cellList.length >= 4 && !/\d/.test(others[0])) {
+      applyBrandMarker(state, others[0]);
+      continue;
+    }
+
     const sifra = getCell(row, skuCol());
     const novaColNum = novaCol();
     const novaSifra = novaColNum ? getCell(row, novaColNum) : "";
@@ -451,6 +466,12 @@ function parseExcelSheet(
     const price = parsePrice(priceRaw);
     const pdv_percent = pdvRaw ? parsePdvPercent(pdvRaw) : 20;
     const name = resolveProductName(row, cols, sifra, novaSifra);
+
+    /* Red sa šifrom a bez cene je proizvod, nikad naslov brenda. */
+    if (price == null && name && [sifra, novaSifra].some((code) => /^\d{3,}$/.test(code.trim()))) {
+      issues.push({ kind: "skipped", sku: resolveSku(sifra, novaSifra), name });
+      continue;
+    }
 
     const styledBrand = detectHorecaBrandFromExcelRow(
       row,
@@ -503,94 +524,47 @@ function parseExcelSheet(
     });
     if (product) {
       warnings.push(...validateCatalogImportRow(product));
-      rows.push(product);
+      if (novaColNum && isMissingCode(novaSifra)) {
+        issues.push({ kind: "oldCode", sku, name });
+      }
+      found.push({ row: product, oldCode: sifra.trim() });
     }
   }
 
-  return { rows, warnings };
+  return { found, issues, warnings };
 }
 
 export async function parseExcelBuffer(buffer: Buffer): Promise<PriceListRow[]> {
+  return (await parseExcelPriceList(buffer)).rows;
+}
+
+async function parseExcelPriceList(
+  buffer: Buffer,
+): Promise<{ rows: PriceListRow[]; issues: PriceListIssue[] }> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
 
-  const ordered: PriceListRow[] = [];
-  const skuToIndex = new Map<string, number>();
+  const found: FoundProduct[] = [];
+  const issues: PriceListIssue[] = [];
   const allWarnings: CatalogImportWarning[] = [];
 
   const state: SheetParseState = { brand: null };
 
   for (const sheet of workbook.worksheets) {
     const sheetCols = findSheetColumns(sheet);
-    const { rows: sheetRows, warnings } = parseExcelSheet(sheet, sheetCols, state);
-    allWarnings.push(...warnings);
-    for (const row of sheetRows) {
-      const existing = skuToIndex.get(row.sku);
-      if (existing !== undefined) {
-        ordered[existing] = row;
-      } else {
-        skuToIndex.set(row.sku, ordered.length);
-        ordered.push(row);
-      }
-    }
+    const sheetResult = parseExcelSheet(sheet, sheetCols, state);
+    allWarnings.push(...sheetResult.warnings);
+    found.push(...sheetResult.found);
+    issues.push(...sheetResult.issues);
   }
 
-  const withOrder = ordered.map((row, index) => ({ ...row, sort_order: index }));
+  const withOrder = separateDuplicates(found, issues);
   logCatalogImportDebug("uvoz Excel", withOrder, allWarnings);
-  return withOrder;
+  return { rows: withOrder, issues: relevantIssues(issues, withOrder) };
 }
 
-export async function rowsToExcelBuffer(rows: PriceListRow[]): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet("Cenovnik");
-  sheet.addRow(catalogHeaderRowValues());
-  for (const row of rows) {
-    sheet.addRow(
-      catalogRowToExcelValues({
-        sku: row.sku,
-        name: row.name,
-        category: row.category,
-        price: row.price,
-        pdv_percent: row.pdv_percent,
-      }),
-    );
-  }
-  sheet.getRow(1).font = { bold: true };
-  sheet.columns = [
-    { width: 14 },
-    { width: 42 },
-    { width: 18 },
-    { width: 16 },
-    { width: 10 },
-    { width: 12 },
-  ];
-  return Buffer.from(await workbook.xlsx.writeBuffer());
-}
-
-export async function convertPdfToExcel(
-  buffer: Buffer,
-  baseName: string,
-): Promise<{
-  rows: PriceListRow[];
-  excelBuffer: Buffer;
-  fileName: string;
-}> {
-  const rows = await parsePdfToRows(buffer);
-
-  if (!rows.length) {
-    throw new Error(
-      "Nije pronađena nijedna stavka u PDF-u. Za pouzdan uvoz koristite Excel (.xlsx).",
-    );
-  }
-
-  const excelBuffer = await rowsToExcelBuffer(rows);
-  const safeName = baseName.replace(/[^\w\s-]/g, "").replace(/\s+/g, "-") || "cenovnik";
-  return {
-    rows,
-    excelBuffer,
-    fileName: `${safeName}.xlsx`,
-  };
-}
+export const SCANNED_PDF_MESSAGE =
+  "Ovaj PDF je skenirana slika, pa u njemu nema teksta koji može da se pročita. Zatražite od dobavljača originalni PDF ili Excel.";
 
 export async function parsePriceListFile(
   buffer: Buffer,
@@ -599,23 +573,25 @@ export async function parsePriceListFile(
   const lower = filename.toLowerCase();
 
   if (lower.endsWith(".pdf")) {
-    const rows = await parsePdfToRows(buffer);
+    const document = await readPdfTables(buffer);
+    if (!document.hasText) throw new Error(SCANNED_PDF_MESSAGE);
 
-    if (!rows.length) {
+    const table = priceListFromPdf(document);
+    if (!table?.rows.length) {
       throw new Error(
-        "PDF nije mogao biti parsiran. Koristite Excel (.xlsx) ili PDF sa selektabilnim tekstom.",
+        "U PDF-u nisu nađene kolone cenovnika (šifra, artikal, cena). Proverite da li je to pravi fajl ili uvezite Excel (.xlsx).",
       );
     }
 
-    return { rows, source: "pdf", convertedFromPdf: true };
+    return { ...table, source: "pdf", convertedFromPdf: true };
   }
 
   if (lower.endsWith(".xlsx")) {
-    const rows = await parseExcelBuffer(buffer);
+    const { rows, issues } = await parseExcelPriceList(buffer);
     if (!rows.length) {
       throw new Error("Excel fajl je prazan ili nema prepoznatljivih kolona.");
     }
-    return { rows, source: "xlsx", convertedFromPdf: false };
+    return { rows, issues, source: "xlsx", convertedFromPdf: false };
   }
 
   throw new Error("Podržani formati: .xlsx i .pdf");

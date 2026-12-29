@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Preuzeta biblioteka (MIT); dodato je samo crtanje polja za unos, u dom-snapshot.ts.
+    "components/liquid-glass/**",
   ]),
 ]);
 

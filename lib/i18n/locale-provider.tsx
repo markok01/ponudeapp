@@ -49,7 +49,7 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
         setLocaleState(cookie);
         saveAppSettingsLocal({ locale: cookie });
         if (normalizeLocale(settings.locale) !== cookie) {
-          void persistAppSettings({ locale: cookie });
+          persistAppSettings({ locale: cookie }).catch(() => undefined);
         }
       } else {
         const next = normalizeLocale(settings.locale);
@@ -74,7 +74,8 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
     setLocaleState(next);
     writeLocaleCookieOnDocument(next);
     saveAppSettingsLocal({ locale: next });
-    await persistAppSettings({ locale: next });
+    // Jezik važi na ovom uređaju i kad server ne odgovori.
+    await persistAppSettings({ locale: next }).catch(() => undefined);
   }, []);
 
   const t = useMemo(() => createTranslator(locale), [locale]);

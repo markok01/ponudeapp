@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isOrgResponse, requireOrganizationId } from "@/lib/org-session";
 import { assertBillingAllowsWrites, planGateResponse } from "@/lib/billing";
-import { createCustomer, listCustomers } from "@/services/customers";
+import { createCustomer, listCustomers, listCustomersWithQuotes } from "@/services/customers";
 
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireOrganizationId(request);
     if (isOrgResponse(ctx)) return ctx;
     const search = request.nextUrl.searchParams.get("q") ?? undefined;
-    const customers = await listCustomers(ctx.organizationId, search);
+    const list = request.nextUrl.searchParams.has("quotes")
+      ? listCustomersWithQuotes
+      : listCustomers;
+    const customers = await list(ctx.organizationId, search);
     return NextResponse.json(customers);
   } catch (error) {
     console.error("GET /api/customers", error);

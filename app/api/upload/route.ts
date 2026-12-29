@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isOrgResponse, requireStaffOrganization } from "@/lib/org-session";
-import { assertBillingAllowsWrites, planGateResponse } from "@/lib/billing";
+import { assertBillingAllowsWrites, assertPdfImportPlan, planGateResponse } from "@/lib/billing";
 import { importPriceListRows } from "@/services/price-list-import";
 import { ensureDefaultPriceList } from "@/services/price-list";
 import { parsePriceListFile } from "@/utils/price-list-parse";
@@ -25,13 +25,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (file.name.toLowerCase().endsWith(".pdf")) {
-      return NextResponse.json(
-        {
-          error:
-            "Za PDF prvo koristite „PDF → Excel” na stranici za upload, pa uvezite dobijeni .xlsx fajl.",
-        },
-        { status: 400 },
-      );
+      await assertPdfImportPlan(ctx.organizationId);
     }
 
     const listId = Number.isFinite(rawListId) && rawListId > 0

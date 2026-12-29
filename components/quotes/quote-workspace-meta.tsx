@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronDown, Loader2, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useMaxLgViewport } from "@/hooks/use-max-lg-viewport";
+import { CalendarDays, Coins, Menu, StickyNote } from "lucide-react";
+import { useAppNav } from "@/components/layout/app-nav";
+import { CustomerTitleField } from "@/components/quotes/customer-title-field";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { InfoHint } from "@/components/ui/info-hint";
 import { type Currency } from "@/lib/currency";
@@ -14,6 +12,8 @@ import { cn } from "@/lib/utils";
 import type { Customer } from "@/types";
 
 type QuoteWorkspaceMetaProps = {
+  /** „Ponuda za“ ili broj ponude koja se menja. */
+  prefix: React.ReactNode;
   customerName: string;
   setCustomerName: (v: string) => void;
   customerId: number | null;
@@ -25,12 +25,10 @@ type QuoteWorkspaceMetaProps = {
   setCurrency: (v: Currency) => void;
   note: string;
   setNote: (v: string) => void;
-  saveLabel: string;
-  saveQuote: () => void;
-  saving: boolean;
 };
 
 export function QuoteWorkspaceMeta({
+  prefix,
   customerName,
   setCustomerName,
   customerId,
@@ -42,136 +40,83 @@ export function QuoteWorkspaceMeta({
   setCurrency,
   note,
   setNote,
-  saveLabel,
-  saveQuote,
-  saving,
 }: QuoteWorkspaceMetaProps) {
   const t = useTranslations();
-  const maxLg = useMaxLgViewport();
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (maxLg) setOpen(false);
-  }, [maxLg]);
+  const { drawerOpen, openDrawer } = useAppNav();
 
   return (
-    <div className="quote-workspace-meta shrink-0 rounded-[var(--radius)] border border-border bg-card px-2 py-2 sm:px-3 sm:py-3 lg:px-4">
-      <button
-        type="button"
-        className="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-1 text-left lg:hidden"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-      >
-        <span className="text-sm font-semibold">{t("quotes.quoteDetails")}</span>
-        <ChevronDown
-          className={cn(
-            "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-180",
-          )}
-          aria-hidden
-        />
-      </button>
-      <div
-        className={cn(
-          "grid gap-2 pt-2 sm:gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.75fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_auto] lg:items-end lg:gap-3 lg:pt-0",
-          !open && "hidden lg:grid",
-        )}
-      >
-        <div className="min-w-0 space-y-1">
-          <Label htmlFor="customer-pick" className="text-xs">
-            {t("customers.pick")}
-          </Label>
-          <select
-            id="customer-pick"
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            value={customerId ?? ""}
-            onChange={(e) => {
-              const raw = e.target.value;
-              if (!raw) {
-                setCustomerId(null);
-                return;
-              }
-              const picked = customers.find((c) => c.id === Number(raw));
-              if (!picked) return;
-              setCustomerId(picked.id);
-              setCustomerName(picked.name);
-            }}
-          >
-            <option value="">{t("customers.pickNew")}</option>
-            {customers.map((customer) => (
-              <option key={customer.id} value={customer.id}>
-                {customer.name}
-              </option>
-            ))}
-          </select>
-          <Label htmlFor="customer" className="text-xs">
-            {t("quotes.customerName")}
-          </Label>
-          <Input
-            id="customer"
-            placeholder={t("quotes.customerPlaceholder")}
-            value={customerName}
-            onChange={(e) => {
-              const next = e.target.value;
-              setCustomerName(next);
-              const match = customers.find(
-                (c) => c.name.toLowerCase() === next.trim().toLowerCase(),
-              );
-              setCustomerId(match ? match.id : null);
-            }}
-            className="h-9"
-          />
+    <div className="relative z-20 shrink-0">
+      <div className="flex items-center gap-2.5 lg:h-13 lg:pl-2">
+        <button
+          type="button"
+          onClick={openDrawer}
+          aria-expanded={drawerOpen}
+          aria-label={t("nav.openMenu")}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground lg:hidden"
+        >
+          <Menu className="h-4 w-4" aria-hidden />
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col lg:flex-row lg:items-center lg:gap-2.5 lg:text-[30px] lg:leading-10 lg:tracking-[-0.03em]">
+          <span className="shrink-0 text-[12px] font-medium leading-4 text-muted-foreground lg:text-[length:inherit] lg:leading-[inherit]">
+            {prefix}
+          </span>
+          <div className="min-w-0 text-[20px] font-semibold leading-7 tracking-[-0.02em] lg:text-[length:inherit] lg:leading-[inherit] lg:tracking-[inherit]">
+            <CustomerTitleField
+              customers={customers}
+              customerId={customerId}
+              name={customerName}
+              onChange={(nextName, nextId) => {
+                setCustomerName(nextName);
+                setCustomerId(nextId);
+              }}
+            />
+          </div>
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="valid-until" className="inline-flex items-center gap-1.5 text-xs">
+        <ThemeToggle />
+      </div>
+
+      <div className="qw-meta-fields mt-3 flex flex-wrap gap-1.5 lg:mt-2 lg:gap-2 lg:pl-2">
+        <div className="qw-chip">
+          <CalendarDays className="qw-chip__icon max-sm:hidden" aria-hidden />
+          <label htmlFor="valid-until" className="text-muted-foreground max-sm:sr-only">
             {t("quotes.validUntil")}
-            <InfoHint text={t("help.validUntil")} label={t("help.aria")} />
-          </Label>
-          <Input
+          </label>
+          <input
             id="valid-until"
             type="date"
             value={validUntil}
             onChange={(e) => setValidUntil(e.target.value)}
-            className="h-9"
+            className={cn(
+              "min-w-0 bg-transparent outline-none dark:[color-scheme:dark]",
+              !validUntil && "text-muted-foreground",
+            )}
           />
+          <InfoHint side="bottom" text={t("help.validUntil")} label={t("help.aria")} />
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="quote-currency" className="inline-flex items-center gap-1.5 text-xs">
+        <div className="qw-chip">
+          <Coins className="qw-chip__icon max-sm:hidden" aria-hidden />
+          <label htmlFor="quote-currency" className="text-muted-foreground max-sm:sr-only">
             {t("quotes.currency")}
-            <InfoHint text={t("help.currency")} label={t("help.aria")} />
-          </Label>
+          </label>
           <CurrencySelect
             id="quote-currency"
             value={currency}
             onChange={setCurrency}
-            className="h-9"
+            className="h-full w-auto gap-1.5 border-0 bg-transparent p-0 text-[13px] font-medium sm:text-[13px]"
           />
+          <InfoHint side="bottom" text={t("help.currency")} label={t("help.aria")} />
         </div>
-        <div className="min-w-0 space-y-1">
-          <Label htmlFor="note" className="text-xs">
-            {t("quotes.notePdf")}
-          </Label>
-          <Input
+        <label className="qw-chip min-w-40 flex-1 cursor-text lg:max-w-[26rem]">
+          <StickyNote className="qw-chip__icon" aria-hidden />
+          <input
             id="note"
-            placeholder={t("quotes.notePlaceholder")}
+            aria-label={t("quotes.notePdf")}
+            placeholder={t("quotes.noteInline")}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className="h-9"
+            className="w-full min-w-0 bg-transparent outline-none placeholder:font-normal placeholder:text-muted-foreground"
           />
-        </div>
-        <Button
-          onClick={saveQuote}
-          disabled={saving}
-          size="lg"
-          className="hidden h-9 shrink-0 lg:inline-flex"
-        >
-          {saving ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Plus className="h-4 w-4" />
-          )}
-          {saveLabel}
-        </Button>
+        </label>
       </div>
     </div>
   );

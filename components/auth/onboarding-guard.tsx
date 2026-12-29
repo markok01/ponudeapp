@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { sharedGet } from "@/lib/client-api";
 import { isPublicPath } from "@/lib/public-paths";
 
 type MePayload = {
@@ -22,10 +23,9 @@ export function OnboardingGuard() {
     if (pathname.startsWith("/internal")) return;
 
     let cancelled = false;
-    fetch("/api/auth/me", { cache: "no-store", credentials: "include" })
-      .then((r) => r.json())
-      .then((data: MePayload) => {
-        if (cancelled) return;
+    sharedGet<MePayload>("/api/auth/me")
+      .then(({ data }) => {
+        if (cancelled || !data) return;
         if (!data.authEnabled || !data.authenticated) return;
         const role = data.user?.role;
         if (role !== "owner" && role !== "admin") return;

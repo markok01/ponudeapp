@@ -36,38 +36,6 @@ npm install
 npm run dev
 ```
 
-4. PDF → Excel servis (Python FastAPI):
-
-```bash
-# Docker (preporučeno)
-npm run pdf-converter:docker
-
-# ili lokalno — vidi backend/README.md
-```
-
-U `.env.local` dodajte:
-
-```
-PDF_CONVERTER_URL=http://localhost:8000
-```
-
-**Produkcija (Vercel):** u Project Settings → Environment Variables (ne Shared):
-
-| Varijabla | Opis |
-|-----------|------|
-| `PDF_CONVERTER_URL` | URL Render servisa (`backend/` deploy) |
-| `PDF_CONVERTER_API_KEY` | Isti secret kao `API_KEY` na Renderu |
-| `PDF_CONVERTER_TIMEOUT_MS` | Opciono, podrazumevano 300000 |
-
-Bez ovih varijabli PDF konverzija vraća 503 — koristite originalni `.xlsx` cenovnik.
-
-**Test HoReCa PDF lokalno:**
-
-```bash
-pip install pdfplumber
-node scripts/test-horeca-pdf.mjs "HoReCa cenovnik -primena 01.09.2026.pdf"
-```
-
 Otvorite [http://localhost:3000](http://localhost:3000). `/` je marketing; aplikacija je `/app` (posle logina `/products`).
 
 ## Operacije (produkcija)
@@ -84,16 +52,9 @@ Kratak runbook pre plaćajućih klijenata.
 
 Obavezno na Vercelu (Production): `MYSQL_*` (ili `PONUDEAPP_DATABASE` ako Shared `MYSQL_DATABASE=defaultdb`), `JWT_SECRET` (**jedan**, bez `AUTH_SECRET`), `AUTH_REQUIRED=true`, `NEXT_PUBLIC_APP_URL=https://<stabilan-domen>` (ne preview URL).
 
-Po potrebi: Stripe, Resend, `PDF_CONVERTER_*`, `SUPERADMIN_EMAILS`, `CRON_SECRET`, `HEALTH_ALERT_EMAIL`, `SLACK_WEBHOOK_URL`.
+Po potrebi: Stripe, Resend, `SUPERADMIN_EMAILS`, `CRON_SECRET`, `HEALTH_ALERT_EMAIL`, `SLACK_WEBHOOK_URL`.
 
 `.env.local` je u `.gitignore` — ne commituj ključeve.
-
-### PDF converter (Render → Vercel)
-
-1. Render: Docker iz `backend/` (npr. `https://pdfconverter-hidv.onrender.com`), Live
-2. Render Environment: `API_KEY` (isti string kao na Vercelu, ili oba prazna)
-3. Vercel Project env: `PDF_CONVERTER_URL`, opciono `PDF_CONVERTER_API_KEY` → **Redeploy**
-4. Provera: `/api/health` → `pdfConverter: ok` (Free tier: prvi hit može biti spor dok se instanca budi)
 
 ### Google OAuth (stabilan domen)
 
@@ -101,7 +62,7 @@ Po potrebi: Stripe, Resend, `PDF_CONVERTER_*`, `SUPERADMIN_EMAILS`, `CRON_SECRET
 2. Google Console: redirect samo `https://<taj-domen>/api/auth/google/callback` (+ localhost za dev)
 3. Kod koristi env URL za `redirect_uri` — preview hash URL se više ne šalje Google-u
 
-### Health alarm (baza / PDF converter)
+### Health alarm (baza)
 
 1. Vercel: `CRON_SECRET`, `HEALTH_ALERT_EMAIL` i/ili `SLACK_WEBHOOK_URL` (+ Resend za mail)
 2. Cron u `vercel.json`: jednom dnevno u 08:00 UTC `/api/cron/health` (Hobby limit; Bearer `CRON_SECRET`; na Pro planu možeš `0 * * * *`)
@@ -161,8 +122,7 @@ Fajl ide u `backups/` (gitignored).
 | `/` | Marketing (ulogovani → `/app`) |
 | `/app` | Početna aplikacije |
 | `/products` | Tabela proizvoda, pretraga, filter |
-| `/upload` | Upload Excel cenovnika (.xlsx) |
-| `/pdf-to-excel` | Profesionalni PDF → Excel konverter |
+| `/upload` | Uvoz cenovnika (.pdf ili .xlsx) |
 | `/quotes` | Lista ponuda |
 | `/quotes/new` | Quote builder |
 | `/quotes/[id]` | Detalji + PDF/Excel export |
@@ -171,21 +131,9 @@ Fajl ide u `backups/` (gitignored).
 
 ## Upload cenovnika
 
-Preporučeno: **.xlsx** (Excel). Za PDF koristite stranicu **PDF → Excel** (`/pdf-to-excel`) — podržava tabele, više stranica, OCR za skenirane dokumente.
+PDF ili Excel (.xlsx). PDF mora da ima tekst; skenirana slika se ne čita.
 
-## PDF → Excel
-
-Profesionalni konverter sa Python FastAPI microservice-om:
-
-- pdfplumber + camelot za tekstualne PDF-ove
-- PaddleOCR za skenirane PDF-ove
-- Više export modova (jedan sheet, više sheetova, combined)
-- Preview podataka pre preuzimanja
-- Async job processing sa progress logovima
-
-Vidi `backend/README.md` za API i Docker setup.
-
-Prvi red — zaglavlje. Podržane kolone:
+Excel — podržane kolone:
 
 - `sku` (obavezno)
 - `name` ili `naziv` (obavezno)

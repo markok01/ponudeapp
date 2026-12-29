@@ -6,7 +6,7 @@ import {
   hexToArgb,
   normalizeCatalogColors,
 } from "@/lib/catalog-theme";
-import { formatDate } from "@/utils/format";
+import { formatDay, formatFileSize } from "@/utils/format";
 import { getQuoteLabel } from "@/utils/format-quote-number";
 
 function colLetter(col: number): string {
@@ -45,7 +45,7 @@ export async function exportQuoteExcel(
   let metaRow = 6;
   if (quote.valid_until) {
     sheet.getCell(`A${metaRow}`).value = "Važi do:";
-    sheet.getCell(`B${metaRow}`).value = formatDate(quote.valid_until);
+    sheet.getCell(`B${metaRow}`).value = formatDay(quote.valid_until);
     metaRow += 1;
   }
   if (quote.note) {
@@ -185,4 +185,5 @@ export async function exportQuoteExcel(
   link.download = `${getQuoteLabel(quote)}.xlsx`;
   link.click();
   URL.revokeObjectURL(url);
+  return formatFileSize(blob.size);
 }

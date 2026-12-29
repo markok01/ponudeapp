@@ -1,3 +1,4 @@
+import { createHmac } from "crypto";
 import { execute, query, type RowDataPacket } from "@/lib/db";
 import { getAppUrl } from "@/lib/app-url";
 import { inviteEmailContent, sendEmail, type EmailLocale } from "@/lib/email";
@@ -22,6 +23,8 @@ export interface OrgInvite {
   invited_by: number;
   expires_at: string;
   created_at: string;
+  /** Link za prihvatanje; null za stare pozive, čiji link nije sačuvan. */
+  link: string | null;
 }
 
 interface InviteRow extends RowDataPacket {
@@ -37,7 +40,25 @@ interface InviteRow extends RowDataPacket {
   created_at: Date | string;
 }
 
-function mapInvite(row: InviteRow): OrgInvite {
+/**
+ * Token se računa iz tajne aplikacije, pa isti link može ponovo da se pokaže,
+ * a u bazi i dalje stoji samo njegov heš.
+ */
+function inviteToken(id: number, email: string): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) throw new Error("JWT_SECRET nije podešen");
+  return createHmac("sha256", secret).update(`org-invite:${id}:${email}`).digest("hex");
+}
+
+const acceptUrl = (request: NextRequest, token: string) =>
+  `${getAppUrl(request)}/invite/accept?token=${token}`;
+
+function inviteLink(row: InviteRow, request: NextRequest): string | null {
+  const token = inviteToken(Number(row.id), row.email);
+  return hashSessionToken(token) === row.token_hash ? acceptUrl(request, token) : null;
+}
+
+function mapInvite(row: InviteRow, link: string | null = null): OrgInvite {
   const role = row.role === "admin" ? "admin" : "user";
   return {
     id: row.id,
@@ -48,17 +69,21 @@ function mapInvite(row: InviteRow): OrgInvite {
     invited_by: Number(row.invited_by),
     expires_at: String(row.expires_at).slice(0, 19),
     created_at: String(row.created_at).slice(0, 19),
+    link,
   };
 }
 
-export async function listPendingInvites(organizationId: number): Promise<OrgInvite[]> {
+export async function listPendingInvites(
+  organizationId: number,
+  request: NextRequest,
+): Promise<OrgInvite[]> {
   const rows = await query<InviteRow[]>(
     `SELECT * FROM organization_invites
      WHERE organization_id = ? AND accepted_at IS NULL AND expires_at > UTC_TIMESTAMP()
      ORDER BY created_at DESC`,
     [organizationId],
   );
-  return rows.map(mapInvite);
+  return rows.map((row) => mapInvite(row, inviteLink(row, request)));
 }
 
 export async function createOrgInvite(input: {
@@ -69,7 +94,7 @@ export async function createOrgInvite(input: {
   invitedBy: number;
   request: NextRequest;
   locale?: EmailLocale;
-}): Promise<{ invite: OrgInvite; delivered: boolean; logged: boolean }> {
+}): Promise<{ invite: OrgInvite; delivered: boolean }> {
   const email = input.email.trim().toLowerCase();
   if (!email || !email.includes("@")) {
     throw new Error("Unesite ispravan email");
@@ -93,7 +118,7 @@ export async function createOrgInvite(input: {
     [input.organizationId, email],
   );
   if (pending[0]) {
-    throw new Error("Poziv za ovaj email je već poslat");
+    throw new Error("Poziv za ovaj email već postoji. Kopirajte njegov link iz spiska.");
   }
 
   await assertOrgHasSeat(input.organizationId);
@@ -101,16 +126,20 @@ export async function createOrgInvite(input: {
   const org = await getOrganizationById(input.organizationId);
   if (!org) throw new Error("Organizacija nije pronađena");
 
-  const raw = generateRawSessionToken();
-  const tokenHash = hashSessionToken(raw);
   const name = input.name?.trim() || email.split("@")[0];
 
   const result = await execute(
     `INSERT INTO organization_invites
       (organization_id, email, name, role, invited_by, token_hash, expires_at)
      VALUES (?, ?, ?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? DAY))`,
-    [input.organizationId, email, name, input.role, input.invitedBy, tokenHash, INVITE_DAYS],
+    [input.organizationId, email, name, input.role, input.invitedBy, hashSessionToken(generateRawSessionToken()), INVITE_DAYS],
   );
+  /* Token zavisi od broja poziva, koji postoji tek posle upisa. */
+  const token = inviteToken(result.insertId, email);
+  await execute(`UPDATE organization_invites SET token_hash = ? WHERE id = ?`, [
+    hashSessionToken(token),
+    result.insertId,
+  ]);
 
   const rows = await query<InviteRow[]>(
     `SELECT * FROM organization_invites WHERE id = ? LIMIT 1`,
@@ -118,14 +147,17 @@ export async function createOrgInvite(input: {
   );
   if (!rows[0]) throw new Error("Poziv nije sačuvan");
 
-  const acceptUrl = `${getAppUrl(input.request)}/invite/accept?token=${raw}`;
-  const content = inviteEmailContent(acceptUrl, org.name, input.locale ?? "sr");
-  const sent = await sendEmail({ to: email, ...content });
-  if (sent.logged) {
-    console.info(`[email] Invite link for ${email}: ${acceptUrl}`);
+  const link = acceptUrl(input.request, token);
+  const content = inviteEmailContent(link, org.name, input.locale ?? "sr");
+  /* Poziv važi i kad mejl ne ode: link može da se pošalje i drugim putem. */
+  let delivered = false;
+  try {
+    delivered = (await sendEmail({ to: email, ...content })).delivered;
+  } catch (error) {
+    console.error("[invite] mejl nije poslat", error);
   }
 
-  return { invite: mapInvite(rows[0]), delivered: sent.delivered, logged: sent.logged };
+  return { invite: mapInvite(rows[0], link), delivered };
 }
 
 export async function revokeOrgInvite(id: number, organizationId: number): Promise<void> {

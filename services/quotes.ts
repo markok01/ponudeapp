@@ -1,4 +1,11 @@
-import { execute, getPool, query, type RowDataPacket } from "@/lib/db";
+import { toDay } from "@/utils/db-day";
+import {
+  execute,
+  query,
+  withTransaction,
+  type PoolConnection,
+  type RowDataPacket,
+} from "@/lib/db";
 import { normalizeCurrency } from "@/lib/currency";
 import type {
   CreateQuoteInput,
@@ -7,9 +14,9 @@ import type {
   QuoteWithItems,
   UpdateQuoteInput,
 } from "@/types";
-import { getAppSettingsFromDb } from "@/services/app-settings";
+import { getOrgCurrency } from "@/services/app-settings";
 import { resolveCustomerForQuote } from "@/services/customers";
-import { getProductById } from "@/services/products";
+import { getProductsByIds } from "@/services/products";
 import { lineFinalPrice } from "@/utils/quote-calc";
 import { formatQuoteNumber } from "@/utils/format-quote-number";
 import {
@@ -29,7 +36,7 @@ interface QuoteRow extends RowDataPacket {
   customer_email?: string | null;
   customer_phone?: string | null;
   note?: string | null;
-  valid_until?: string | null;
+  valid_until?: Date | string | null;
   currency?: string | null;
   status?: string | null;
   created_at: string;
@@ -72,9 +79,7 @@ function mapQuote(row: QuoteRow): Quote {
     customer_email: row.customer_email ?? null,
     customer_phone: row.customer_phone ?? null,
     note: row.note ?? null,
-    valid_until: row.valid_until
-      ? String(row.valid_until).slice(0, 10)
-      : null,
+    valid_until: toDay(row.valid_until),
     currency: normalizeCurrency(row.currency),
     status: parseQuoteStatus(row.status),
     created_at: row.created_at,
@@ -82,10 +87,55 @@ function mapQuote(row: QuoteRow): Quote {
   };
 }
 
+type PreparedItem = {
+  product_id: number;
+  qty: number;
+  discount_percent: number;
+  final_price: number;
+  snap_sku: string;
+  snap_name: string;
+  snap_category: string | null;
+  snap_unit_price: number;
+  snap_pdv_percent: number;
+  snap_measure_unit: string | null;
+};
+
+const ITEMS_PER_INSERT = 200;
+
+/** Sve stavke istim redom, u jednom upisu umesto po jednog za svaku. */
+async function insertQuoteItems(
+  connection: PoolConnection,
+  quoteId: number,
+  items: PreparedItem[],
+): Promise<void> {
+  for (let i = 0; i < items.length; i += ITEMS_PER_INSERT) {
+    const batch = items.slice(i, i + ITEMS_PER_INSERT);
+    await connection.execute(
+      `INSERT INTO quote_items (
+         quote_id, product_id, qty, discount_percent, final_price,
+         snap_sku, snap_name, snap_category, snap_unit_price, snap_pdv_percent, snap_measure_unit
+       ) VALUES ${batch.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}`,
+      batch.flatMap((item) => [
+        quoteId,
+        item.product_id,
+        item.qty,
+        item.discount_percent,
+        item.final_price,
+        item.snap_sku,
+        item.snap_name,
+        item.snap_category,
+        item.snap_unit_price,
+        item.snap_pdv_percent,
+        item.snap_measure_unit,
+      ]),
+    );
+  }
+}
+
 async function prepareQuoteItems(
   organizationId: number,
   input: CreateQuoteInput,
-  fallbackCurrency: string,
+  fallbackCurrency?: string,
 ) {
   const customerName = input.customer_name?.trim() ?? "";
   if (!customerName && !input.customer_id) {
@@ -100,21 +150,17 @@ async function prepareQuoteItems(
   }
 
   let total = 0;
-  const preparedItems: {
-    product_id: number;
-    qty: number;
-    discount_percent: number;
-    final_price: number;
-    snap_sku: string;
-    snap_name: string;
-    snap_category: string | null;
-    snap_unit_price: number;
-    snap_pdv_percent: number;
-    snap_measure_unit: string | null;
-  }[] = [];
+  const preparedItems: PreparedItem[] = [];
+  const [products, currency] = await Promise.all([
+    getProductsByIds(
+      organizationId,
+      input.items.map((item) => item.product_id),
+    ),
+    input.currency ?? fallbackCurrency ?? getOrgCurrency(organizationId),
+  ]);
 
   for (const item of input.items) {
-    const product = await getProductById(organizationId, item.product_id);
+    const product = products.get(Number(item.product_id));
     if (!product) {
       throw new Error(`Proizvod #${item.product_id} nije pronađen`);
     }
@@ -149,10 +195,7 @@ async function prepareQuoteItems(
     customer_name: customer.name,
     note: input.note?.trim() || null,
     valid_until: input.valid_until?.trim() || null,
-    currency:
-      input.currency != null
-        ? normalizeCurrency(input.currency)
-        : normalizeCurrency(fallbackCurrency),
+    currency: normalizeCurrency(currency),
     total,
     preparedItems,
   };
@@ -181,35 +224,36 @@ export async function getQuoteById(
   organizationId: number,
   id: number,
 ): Promise<QuoteWithItems | null> {
-  const quotes = await query<QuoteRow[]>(
-    `SELECT q.*,
-            c.tax_id AS customer_tax_id,
-            c.address AS customer_address,
-            c.email AS customer_email,
-            c.phone AS customer_phone
-     FROM quotes q
-     LEFT JOIN customers c ON c.id = q.customer_id AND c.organization_id = q.organization_id
-     WHERE q.id = ? AND q.organization_id = ?`,
-    [id, organizationId],
-  );
+  const [quotes, items] = await Promise.all([
+    query<QuoteRow[]>(
+      `SELECT q.*,
+              c.tax_id AS customer_tax_id,
+              c.address AS customer_address,
+              c.email AS customer_email,
+              c.phone AS customer_phone
+       FROM quotes q
+       LEFT JOIN customers c ON c.id = q.customer_id AND c.organization_id = q.organization_id
+       WHERE q.id = ? AND q.organization_id = ?`,
+      [id, organizationId],
+    ),
+    query<QuoteItemRow[]>(
+      `SELECT qi.*,
+              COALESCE(qi.snap_sku, p.sku) AS sku,
+              COALESCE(qi.snap_name, p.name) AS name,
+              COALESCE(qi.snap_category, p.category) AS category,
+              COALESCE(qi.snap_unit_price, p.price) AS unit_price,
+              p.price AS live_unit_price,
+              COALESCE(qi.snap_pdv_percent, p.pdv_percent) AS pdv_percent,
+              COALESCE(qi.snap_measure_unit, p.measure_unit) AS measure_unit,
+              COALESCE(p.sort_order, 0) AS sort_order
+       FROM quote_items qi
+       LEFT JOIN products p ON p.id = qi.product_id AND p.organization_id = ?
+       WHERE qi.quote_id = ?
+       ORDER BY COALESCE(p.sort_order, 0) ASC, qi.id ASC`,
+      [organizationId, id],
+    ),
+  ]);
   if (!quotes[0]) return null;
-
-  const items = await query<QuoteItemRow[]>(
-    `SELECT qi.*,
-            COALESCE(qi.snap_sku, p.sku) AS sku,
-            COALESCE(qi.snap_name, p.name) AS name,
-            COALESCE(qi.snap_category, p.category) AS category,
-            COALESCE(qi.snap_unit_price, p.price) AS unit_price,
-            p.price AS live_unit_price,
-            COALESCE(qi.snap_pdv_percent, p.pdv_percent) AS pdv_percent,
-            COALESCE(qi.snap_measure_unit, p.measure_unit) AS measure_unit,
-            COALESCE(p.sort_order, 0) AS sort_order
-     FROM quote_items qi
-     LEFT JOIN products p ON p.id = qi.product_id AND p.organization_id = ?
-     WHERE qi.quote_id = ?
-     ORDER BY COALESCE(p.sort_order, 0) ASC, qi.id ASC`,
-    [organizationId, id],
-  );
 
   const mappedItems = items.map((row) => ({
     id: row.id,
@@ -245,21 +289,36 @@ export async function getQuoteById(
   };
 }
 
+const NUMBER_ATTEMPTS = 3;
+
 export async function createQuote(
   organizationId: number,
   input: CreateQuoteInput,
 ): Promise<QuoteWithItems> {
-  const settings = await getAppSettingsFromDb(organizationId);
-  const prepared = await prepareQuoteItems(
-    organizationId,
-    input,
-    settings.currency,
-  );
+  const prepared = await prepareQuoteItems(organizationId, input);
 
-  const connection = await getPool().getConnection();
-  try {
-    await connection.beginTransaction();
+  let quoteId = 0;
+  for (let attempt = 1; !quoteId; attempt++) {
+    try {
+      quoteId = await insertQuote(organizationId, prepared);
+    } catch (error) {
+      /* Dve ponude u istom trenutku dobiju isti broj: druga uzima sledeći. */
+      const taken =
+        error instanceof Error && "code" in error && error.code === "ER_DUP_ENTRY";
+      if (!taken || attempt >= NUMBER_ATTEMPTS) throw error;
+    }
+  }
 
+  const quote = await getQuoteById(organizationId, quoteId);
+  if (!quote) throw new Error("Ponuda nije sačuvana");
+  return quote;
+}
+
+function insertQuote(
+  organizationId: number,
+  prepared: Awaited<ReturnType<typeof prepareQuoteItems>>,
+): Promise<number> {
+  return withTransaction(async (connection) => {
     const tempNumber = `PON-TMP-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     const [quoteResult] = await connection.execute(
@@ -287,45 +346,14 @@ export async function createQuote(
       [organizationId, `PON-${year}-%`],
     );
     const seq = Number((seqRows as { maxn: number }[])[0]?.maxn ?? 0) + 1;
-    const quoteNumber = formatQuoteNumber(seq, new Date());
 
-    await connection.execute(
-      `UPDATE quotes SET quote_number = ? WHERE id = ?`,
-      [quoteNumber, quoteId],
-    );
-
-    for (const item of prepared.preparedItems) {
-      await connection.execute(
-        `INSERT INTO quote_items (
-           quote_id, product_id, qty, discount_percent, final_price,
-           snap_sku, snap_name, snap_category, snap_unit_price, snap_pdv_percent, snap_measure_unit
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          quoteId,
-          item.product_id,
-          item.qty,
-          item.discount_percent,
-          item.final_price,
-          item.snap_sku,
-          item.snap_name,
-          item.snap_category,
-          item.snap_unit_price,
-          item.snap_pdv_percent,
-          item.snap_measure_unit,
-        ],
-      );
-    }
-
-    await connection.commit();
-    const quote = await getQuoteById(organizationId, quoteId);
-    if (!quote) throw new Error("Ponuda nije sačuvana");
-    return quote;
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
+    await connection.execute(`UPDATE quotes SET quote_number = ? WHERE id = ?`, [
+      formatQuoteNumber(seq, new Date()),
+      quoteId,
+    ]);
+    await insertQuoteItems(connection, quoteId, prepared.preparedItems);
+    return quoteId;
+  });
 }
 
 export async function updateQuote(
@@ -347,10 +375,7 @@ export async function updateQuote(
     existing.currency,
   );
 
-  const connection = await getPool().getConnection();
-  try {
-    await connection.beginTransaction();
-
+  await withTransaction(async (connection) => {
     await connection.execute(
       `UPDATE quotes SET customer_id = ?, customer_name = ?, note = ?, valid_until = ?, currency = ?, total = ? WHERE id = ? AND organization_id = ?`,
       [
@@ -364,41 +389,13 @@ export async function updateQuote(
         organizationId,
       ],
     );
-
     await connection.execute(`DELETE FROM quote_items WHERE quote_id = ?`, [id]);
+    await insertQuoteItems(connection, id, prepared.preparedItems);
+  });
 
-    for (const item of prepared.preparedItems) {
-      await connection.execute(
-        `INSERT INTO quote_items (
-           quote_id, product_id, qty, discount_percent, final_price,
-           snap_sku, snap_name, snap_category, snap_unit_price, snap_pdv_percent, snap_measure_unit
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          id,
-          item.product_id,
-          item.qty,
-          item.discount_percent,
-          item.final_price,
-          item.snap_sku,
-          item.snap_name,
-          item.snap_category,
-          item.snap_unit_price,
-          item.snap_pdv_percent,
-          item.snap_measure_unit,
-        ],
-      );
-    }
-
-    await connection.commit();
-    const quote = await getQuoteById(organizationId, id);
-    if (!quote) throw new Error("Ponuda nije sačuvana");
-    return quote;
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
+  const quote = await getQuoteById(organizationId, id);
+  if (!quote) throw new Error("Ponuda nije sačuvana");
+  return quote;
 }
 
 export async function setQuoteStatus(

@@ -7,15 +7,13 @@ import {
   SESSION_COOKIE,
 } from "@/lib/auth-config";
 import { isSuperAdmin } from "@/lib/superadmin";
-import { getOrganizationById } from "@/services/organizations";
-import { getUserById } from "@/services/users";
 import { writeSecurityAuditLog } from "@/lib/security/audit-log";
 import { isRememberSession, parseSessionToken } from "@/lib/session-token";
 import {
-  isAdminSessionIdleExpired,
-  resolveUserSession,
+  getSessionAccount,
+  noteSessionActivity,
+  purgeExpiredSessions,
   revokeUserSession,
-  touchUserSession,
 } from "@/services/user-sessions";
 
 export {
@@ -51,19 +49,26 @@ export function verifyAppPassword(password: string): boolean {
   }
 }
 
-/**
- * @param sessionToken — iz `request.cookies` u Route Handlerima (pouzdano u Next 16).
- *   Bez argumenta koristi `cookies()` (Server Components).
- */
-export async function getSessionUser(
-  sessionToken?: string | null,
-): Promise<{
+export type SessionUser = {
   id: number;
   email: string;
   name: string;
   role: string;
   organizationId: number;
-} | null> {
+};
+
+export type SessionContext = {
+  user: SessionUser;
+  organization: { id: number; name: string; onboardingCompleted: boolean };
+};
+
+/**
+ * @param sessionToken — iz `request.cookies` u Route Handlerima (pouzdano u Next 16).
+ *   Bez argumenta koristi `cookies()` (Server Components).
+ */
+export async function getSessionContext(
+  sessionToken?: string | null,
+): Promise<SessionContext | null> {
   if (!isAuthEnabled()) return null;
 
   let token = sessionToken;
@@ -72,63 +77,68 @@ export async function getSessionUser(
     token = cookieStore.get(SESSION_COOKIE)?.value;
   }
   const payload = parseSessionToken(token);
-  if (!payload) return null;
+  if (!payload?.sid) return null;
 
-  const user = await getUserById(payload.userId);
-  if (!user || !user.active) return null;
-  if (payload.sv !== user.session_version) return null;
-
-  if (payload.userId > 0) {
-    if (!payload.sid) return null;
-    let resolved = await resolveUserSession(payload.sid, payload.userId);
-    if (!resolved) {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      resolved = await resolveUserSession(payload.sid, payload.userId);
-    }
-    if (!resolved) {
-      console.warn("[auth] session not found in DB", {
-        userId: payload.userId,
-        sidPrefix: payload.sid.slice(0, 8),
-      });
-      return null;
-    }
-
-    if (
-      !isRememberSession(payload) &&
-      (user.role === "admin" ||
-        user.role === "owner" ||
-        isSuperAdmin(user)) &&
-      (await isAdminSessionIdleExpired(resolved.rowId))
-    ) {
-      await revokeUserSession(payload.sid);
-      await writeSecurityAuditLog({
-        requestId: "session-idle",
-        eventType: "auth.session.revoked_idle",
-        actorUserId: user.id,
-        failureReason: "admin_idle_timeout",
-      });
-      return null;
-    }
-
-    await touchUserSession(
-      payload.sid,
-      isRememberSession(payload) ? getSessionMaxAgeSec(true) : undefined,
-    );
+  void purgeExpiredSessions();
+  let account = await getSessionAccount(payload.sid, payload.userId);
+  if (!account?.active || payload.sv !== account.sessionVersion) return null;
+  if (!account.session) {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    account = await getSessionAccount(payload.sid, payload.userId);
+    if (!account?.active || payload.sv !== account.sessionVersion) return null;
+  }
+  if (!account.session) {
+    console.warn("[auth] session not found in DB", {
+      userId: payload.userId,
+      sidPrefix: payload.sid.slice(0, 8),
+    });
+    return null;
   }
 
-  if (!user.organization_id) return null;
+  const remember = isRememberSession(payload);
+  if (
+    !remember &&
+    account.session.idleExpired &&
+    (account.role === "admin" || account.role === "owner" || isSuperAdmin(account))
+  ) {
+    await revokeUserSession(payload.sid);
+    await writeSecurityAuditLog({
+      requestId: "session-idle",
+      eventType: "auth.session.revoked_idle",
+      actorUserId: account.id,
+      failureReason: "admin_idle_timeout",
+    });
+    return null;
+  }
 
-  const org = await getOrganizationById(user.organization_id);
-  if (!org) return null;
-  if (org.status === "suspended" && !isSuperAdmin(user)) return null;
+  if (!account.session.recentlyTouched) {
+    await noteSessionActivity(payload.sid, remember ? getSessionMaxAgeSec(true) : undefined);
+  }
+
+  const { organization } = account;
+  if (!organization) return null;
+  if (organization.suspended && !isSuperAdmin(account)) return null;
 
   return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    organizationId: user.organization_id,
+    user: {
+      id: account.id,
+      email: account.email,
+      name: account.name,
+      role: account.role,
+      organizationId: organization.id,
+    },
+    organization: {
+      id: organization.id,
+      name: organization.name,
+      onboardingCompleted: organization.onboardingCompleted,
+    },
   };
+}
+
+export async function getSessionUser(
+  sessionToken?: string | null,
+): Promise<SessionUser | null> {
+  return (await getSessionContext(sessionToken))?.user ?? null;
 }
 
 export function getSessionFromRequest(request: NextRequest): boolean {

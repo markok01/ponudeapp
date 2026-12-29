@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
 import { AppLogo } from "@/components/brand/app-logo";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { AuthPageChrome } from "@/components/auth/auth-page-chrome";
 import { PublicFooter } from "@/components/marketing/public-shell";
+import { StatusMark } from "@/components/ui/status-mark";
 import { authApiMessage } from "@/lib/auth-api-error";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 
@@ -68,12 +68,12 @@ export default function RegisterPageClient() {
   return (
     <AuthPageChrome>
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <Card className="w-full max-w-md shadow-[var(--shadow-card)]">
+      <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex justify-center">
             <AppLogo size="lg" showWordmark={false} />
           </div>
-          <CardTitle>{t("auth.registerTitle")}</CardTitle>
+          <CardTitle className="text-[26px] tracking-[-0.03em]">{t("auth.registerTitle")}</CardTitle>
           <CardDescription>{t("auth.registerSubtitle")}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -142,7 +142,7 @@ export default function RegisterPageClient() {
               />
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {loading ? <StatusMark status="running" size={16} /> : null}
               {t("auth.registerSubmit")}
             </Button>
           </form>

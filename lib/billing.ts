@@ -3,7 +3,7 @@ import { isAuthEnabled } from "@/lib/auth-config";
 import {
   getPriceListLimit,
   getSeatLimit,
-  isPdfConverterAllowed,
+  isPdfImportAllowed,
 } from "@/lib/plan-limits";
 import { getOrganizationById } from "@/services/organizations";
 import type { Organization, OrgPlan, OrgStatus } from "@/services/organizations";
@@ -114,7 +114,7 @@ export function toBillingSnapshot(org: Organization, now = new Date()): BillingS
     trialDaysLeft: trialDaysRemaining(org, now),
     writeBlocked: Boolean(blockReason),
     blockReason,
-    pdfAllowed: isPdfConverterAllowed(org.plan) && !blockReason,
+    pdfAllowed: isPdfImportAllowed(org.plan) && !blockReason,
     seatLimit: getSeatLimit(org.plan),
     priceListLimit: getPriceListLimit(org.plan),
     hasCustomer: Boolean(org.stripe_customer_id),
@@ -143,14 +143,14 @@ export async function assertBillingAllowsWrites(organizationId: number): Promise
   }
 }
 
-export async function assertPdfConverterPlan(organizationId: number): Promise<void> {
+export async function assertPdfImportPlan(organizationId: number): Promise<void> {
   await assertBillingAllowsWrites(organizationId);
   if (!isAuthEnabled()) return;
   const org = await getOrganizationById(organizationId);
   if (!org) throw new PlanLimitError("Organizacija nije pronađena");
-  if (!isPdfConverterAllowed(org.plan)) {
+  if (!isPdfImportAllowed(org.plan)) {
     throw new PlanLimitError(
-      "PDF konverter nije uključen na Starter planu. Nadogradite na Pro.",
+      "Uvoz cenovnika iz PDF-a nije uključen u Starter plan. Nadogradite na Pro ili ubacite Excel.",
     );
   }
 }

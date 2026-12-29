@@ -110,6 +110,10 @@ export async function completeGoogleSignup(input: {
     return linked;
   }
 
+  if (!isGoogleSignupEnabled()) {
+    throw new GoogleAuthError("signup_closed", "Registracija je zatvorena.");
+  }
+
   const passwordHash = await hashPassword(randomBytes(32).toString("hex"));
   return createOrganizationOwnerAccount({
     companyName: trimCompanyName(input.companyName),

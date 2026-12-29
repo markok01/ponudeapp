@@ -14,6 +14,7 @@ export const AUTH_CODE_KEYS: Record<string, string> = {
   db_connection: "auth.dbConnection",
   wrong_database: "auth.wrongDatabase",
   sign_in_failed: "auth.signInFailed",
+  signup_closed: "auth.signupClosed",
   signup_rate_limited: "auth.signupRateLimited",
   forbidden: "auth.forbidden",
   password_mismatch: "auth.passwordMismatch",

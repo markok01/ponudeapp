@@ -1,0 +1,234 @@
+/*
+ * Prekidač teme: logo sa očima danju stoji pored kreveta, a noću skoči u njega i zaspi.
+ * Mirno stanje zavisi od aria-checked; skok pokreće data-jump, samo posle klika.
+ */
+.theme-toggle {
+  --bed: #c6ccd8;
+  --pillow: #ffffff;
+  --pillow-line: #d5dae4;
+  --blanket: #a9b6d6;
+  --blanket-fold: #c8d2ea;
+}
+.dark .theme-toggle {
+  --bed: #3b4150;
+  --pillow: #aab2c3;
+  --pillow-line: #aab2c3;
+  --blanket: #53628c;
+  --blanket-fold: #7485b3;
+}
+.theme-toggle span {
+  position: absolute;
+}
+
+/* ─── Krevet ─── */
+.theme-toggle-bed {
+  left: 32px;
+  top: 0;
+  width: 34px;
+  height: 44px;
+  transform-origin: 50% 39px;
+}
+.theme-toggle-board {
+  left: 0;
+  top: 10px;
+  width: 34px;
+  height: 29px;
+  border-radius: 7px 7px 2px 2px;
+  background: var(--bed);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 88% 100%, 88% 90%, 12% 90%, 12% 100%, 0 100%);
+}
+.theme-toggle-pillow {
+  left: 4px;
+  top: 16px;
+  width: 26px;
+  height: 13px;
+  border-radius: 5px;
+  background: var(--pillow);
+  box-shadow: inset 0 0 0 1px var(--pillow-line);
+}
+.theme-toggle-blanket {
+  left: 33px;
+  top: 25px;
+  width: 32px;
+  height: 11px;
+  border-radius: 4px 4px 3px 3px;
+  background: linear-gradient(var(--blanket-fold) 3px, var(--blanket) 3px);
+  transform-origin: 50% 100%;
+}
+
+/* ─── Logo ─── */
+.theme-toggle-face {
+  left: 2px;
+  top: 14px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--primary);
+  transform-origin: 50% 100%;
+}
+.theme-toggle-eye {
+  left: 6px;
+  top: 8px;
+  width: 4px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--primary-foreground);
+  transition: translate 0.25s;
+}
+.theme-toggle-eye + .theme-toggle-eye {
+  left: 14px;
+}
+.theme-toggle-z {
+  color: var(--muted-foreground);
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0;
+}
+.theme-toggle-z:nth-of-type(1) {
+  left: 25px;
+  top: 17px;
+  font-size: 7px;
+}
+.theme-toggle-z:nth-of-type(2) {
+  left: 17px;
+  top: 10px;
+  font-size: 9px;
+}
+.theme-toggle-z:nth-of-type(3) {
+  left: 7px;
+  top: 2px;
+  font-size: 11px;
+}
+
+/* ─── Noć ─── */
+.theme-toggle[aria-checked="true"] .theme-toggle-face {
+  transform: translate(35px, -4px);
+}
+.theme-toggle[aria-checked="true"] .theme-toggle-eye {
+  left: 4px;
+  top: 10px;
+  width: 6px;
+  height: 2px;
+}
+.theme-toggle[aria-checked="true"] .theme-toggle-eye + .theme-toggle-eye {
+  left: 14px;
+}
+.theme-toggle[aria-checked="true"] .theme-toggle-z {
+  animation: theme-toggle-snore 2.4s ease-in-out 1.1s infinite;
+}
+.theme-toggle[aria-checked="true"] .theme-toggle-z:nth-of-type(2) {
+  animation-delay: 1.4s;
+}
+.theme-toggle[aria-checked="true"] .theme-toggle-z:nth-of-type(3) {
+  animation-delay: 1.7s;
+}
+
+@media (hover: hover) {
+  .theme-toggle[aria-checked="false"]:hover .theme-toggle-eye {
+    translate: 2px 0;
+  }
+}
+
+/* ─── Skok u krevet ─── */
+.theme-toggle[data-jump="in"] .theme-toggle-face {
+  animation: theme-toggle-jump-in 0.95s linear;
+}
+.theme-toggle[data-jump="in"] .theme-toggle-bed {
+  animation: theme-toggle-bed-land 0.95s linear;
+}
+.theme-toggle[data-jump="in"] .theme-toggle-blanket {
+  animation: theme-toggle-tuck-in 1.15s ease-out;
+}
+.theme-toggle[data-jump="in"] .theme-toggle-eye {
+  animation: theme-toggle-doze 1.3s ease-in-out;
+}
+
+/* ─── Skok iz kreveta ─── */
+.theme-toggle[data-jump="out"] .theme-toggle-face {
+  animation: theme-toggle-jump-out 0.95s linear;
+}
+.theme-toggle[data-jump="out"] .theme-toggle-bed {
+  animation: theme-toggle-bed-push 0.95s linear;
+}
+.theme-toggle[data-jump="out"] .theme-toggle-blanket {
+  animation: theme-toggle-throw-off 1.15s ease-out;
+}
+.theme-toggle[data-jump="out"] .theme-toggle-eye {
+  animation: theme-toggle-wake 0.25s ease-out;
+}
+
+@keyframes theme-toggle-jump-in {
+  0% { transform: none; animation-timing-function: ease-out; }
+  18% { transform: scale(1.18, 0.74); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  42% { transform: translate(20px, -17px) rotate(14deg) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  60% { transform: translate(35px, -2px) scale(1.16, 0.78); animation-timing-function: ease-out; }
+  74% { transform: translate(35px, -9px) scale(0.96, 1.05); animation-timing-function: ease-in; }
+  87% { transform: translate(35px, -3px) scale(1.05, 0.93); }
+  100% { transform: translate(35px, -4px); }
+}
+@keyframes theme-toggle-bed-land {
+  0%, 57% { transform: none; }
+  63% { transform: scale(1.05, 0.84); }
+  75% { transform: scale(0.98, 1.05); }
+  87% { transform: scale(1.01, 0.97); }
+  100% { transform: none; }
+}
+@keyframes theme-toggle-tuck-in {
+  0% { transform: none; }
+  18%, 62% { transform: scaleY(0.4); }
+  84% { transform: scaleY(1.25); }
+  100% { transform: none; }
+}
+@keyframes theme-toggle-doze {
+  0%, 68% { left: var(--open-left); top: 8px; width: 4px; height: 8px; }
+}
+
+@keyframes theme-toggle-jump-out {
+  0% { transform: translate(35px, -4px); animation-timing-function: ease-out; }
+  20% { transform: translate(35px, -2px) scale(1.14, 0.78); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  45% { transform: translate(17px, -17px) rotate(-14deg) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  64% { transform: scale(1.18, 0.76); animation-timing-function: ease-out; }
+  78% { transform: translateY(-4px) scale(0.96, 1.06); animation-timing-function: ease-in; }
+  90% { transform: scale(1.04, 0.95); }
+  100% { transform: none; }
+}
+@keyframes theme-toggle-bed-push {
+  0% { transform: none; }
+  20% { transform: scale(1.04, 0.86); }
+  36% { transform: scale(0.98, 1.06); }
+  50% { transform: scale(1.01, 0.98); }
+  62%, 100% { transform: none; }
+}
+@keyframes theme-toggle-throw-off {
+  0%, 8% { transform: none; }
+  24%, 52% { transform: scaleY(0.4); }
+  80% { transform: scaleY(1.12); }
+  100% { transform: none; }
+}
+@keyframes theme-toggle-wake {
+  0% { left: var(--shut-left); top: 10px; width: 6px; height: 2px; }
+}
+.theme-toggle-eye {
+  --open-left: 6px;
+  --shut-left: 4px;
+}
+.theme-toggle-eye + .theme-toggle-eye {
+  --open-left: 14px;
+  --shut-left: 14px;
+}
+
+@keyframes theme-toggle-snore {
+  0% { opacity: 0; transform: translate(2px, 3px); }
+  45%, 65% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-1px, -2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle.theme-toggle * {
+    animation: none;
+    transition: none;
+  }
+  .theme-toggle[aria-checked="true"] .theme-toggle-z {
+    opacity: 0.8;
+  }
+}

@@ -70,6 +70,7 @@ export function InfoHint({
         }}
       >
         <svg
+          data-icon="info"
           viewBox="0 0 16 16"
           width="10"
           height="10"

@@ -10,6 +10,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { HoldDeleteButton } from "@/components/ui/action-buttons";
+import { StatusMark } from "@/components/ui/status-mark";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 
 interface ConfirmDialogProps {
@@ -19,9 +21,13 @@ interface ConfirmDialogProps {
   description: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Potvrda se drži. Tada `onConfirm` baca grešku ako posao ne uspe, a prozor se sam zatvara. */
   destructive?: boolean;
+  /** Natpis i potvrda na dugmetu koje se drži. */
+  holdLabel?: string;
+  doneLabel?: string;
   loading?: boolean;
-  onConfirm: () => void;
+  onConfirm: () => unknown;
 }
 
 export function ConfirmDialog({
@@ -32,6 +38,8 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   destructive = false,
+  holdLabel,
+  doneLabel,
   loading = false,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -50,20 +58,26 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>{cancel}</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={loading}
-            onClick={(e) => {
-              e.preventDefault();
-              onConfirm();
-            }}
-            className={
-              destructive
-                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                : undefined
-            }
-          >
-            {confirm}
-          </AlertDialogAction>
+          {destructive ? (
+            <HoldDeleteButton
+              confirmedLabel={doneLabel ?? t("buttons.deleted")}
+              onConfirm={onConfirm}
+              onSettled={() => onOpenChange(false)}
+            >
+              {holdLabel}
+            </HoldDeleteButton>
+          ) : (
+            <AlertDialogAction
+              disabled={loading}
+              onClick={(e) => {
+                e.preventDefault();
+                onConfirm();
+              }}
+            >
+              {loading ? <StatusMark status="running" size={16} /> : null}
+              {confirm}
+            </AlertDialogAction>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

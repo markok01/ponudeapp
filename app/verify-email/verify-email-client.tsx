@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { AppLogo } from "@/components/brand/app-logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { AuthPageChrome } from "@/components/auth/auth-page-chrome";
+import { StatusMark } from "@/components/ui/status-mark";
 import { authApiMessage } from "@/lib/auth-api-error";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 
@@ -59,12 +59,12 @@ export default function VerifyEmailClient() {
   return (
     <AuthPageChrome>
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <Card className="w-full max-w-md shadow-[var(--shadow-card)]">
+      <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex justify-center">
             <AppLogo size="lg" showWordmark={false} />
           </div>
-          <CardTitle>{t("auth.verifyTitle")}</CardTitle>
+          <CardTitle className="text-[26px] tracking-[-0.03em]">{t("auth.verifyTitle")}</CardTitle>
           <CardDescription>
             {state === "loading"
               ? t("common.loading")
@@ -75,7 +75,9 @@ export default function VerifyEmailClient() {
         </CardHeader>
         <CardContent className="space-y-4 text-center">
           {state === "loading" ? (
-            <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" />
+            <div className="flex justify-center">
+              <StatusMark status="running" size={24} className="text-muted-foreground" />
+            </div>
           ) : null}
           {state === "error" && message ? (
             <p className="text-sm text-muted-foreground">{message}</p>

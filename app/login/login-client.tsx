@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
 import { AppLogo } from "@/components/brand/app-logo";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,8 +19,10 @@ import { Label } from "@/components/ui/label";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { AuthPageChrome } from "@/components/auth/auth-page-chrome";
 import { PublicFooter } from "@/components/marketing/public-shell";
+import { StatusMark } from "@/components/ui/status-mark";
 import { authApiMessage } from "@/lib/auth-api-error";
 import { useTranslations } from "@/lib/i18n/locale-provider";
+import { SIGNUP_OPEN } from "@/lib/signup";
 import { safeNextPath } from "@/lib/safe-next-path";
 
 export default function LoginPageClient() {
@@ -92,12 +93,12 @@ export default function LoginPageClient() {
   return (
     <AuthPageChrome>
     <div className="flex flex-1 items-center justify-center px-4 py-8">
-      <Card className="w-full max-w-md shadow-[var(--shadow-card)]">
+      <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex justify-center">
             <AppLogo size="lg" showWordmark={false} />
           </div>
-          <CardTitle>{t("auth.loginTitle")}</CardTitle>
+          <CardTitle className="text-[26px] tracking-[-0.03em]">{t("auth.loginTitle")}</CardTitle>
           <CardDescription>{t("auth.loginSubtitle")}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -140,7 +141,7 @@ export default function LoginPageClient() {
               </Link>
             </p>
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {loading ? <StatusMark status="running" size={16} /> : null}
               {t("auth.signIn")}
             </Button>
           </form>
@@ -154,10 +155,16 @@ export default function LoginPageClient() {
           </div>
           <GoogleSignInButton remember={remember} />
           <p className="mt-4 text-center text-xs text-muted-foreground">
-            {t("auth.noAccount")}{" "}
-            <Link href="/register" className="text-foreground underline">
-              {t("auth.registerLink")}
-            </Link>
+            {SIGNUP_OPEN ? (
+              <>
+                {t("auth.noAccount")}{" "}
+                <Link href="/register" className="text-foreground underline">
+                  {t("auth.registerLink")}
+                </Link>
+              </>
+            ) : (
+              t("auth.inviteOnly")
+            )}
           </p>
         </CardContent>
       </Card>

@@ -27,7 +27,7 @@ export function RowHeightHandle({
       )}
       onPointerDown={onPointerDown}
     >
-      <span className="h-0.5 w-10 rounded-full bg-border/80 transition-colors hover:bg-primary/40" />
+      <span className="h-0.5 w-10 rounded-full bg-border/80 transition-colors hover:bg-primary" />
     </div>
   );
 }

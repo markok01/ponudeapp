@@ -1,4 +1,10 @@
-import { execute, query, type RowDataPacket } from "@/lib/db";
+import {
+  execute,
+  query,
+  type PoolConnection,
+  type ResultSetHeader,
+  type RowDataPacket,
+} from "@/lib/db";
 import type { CreateProductInput, Product, UpdateProductInput } from "@/types";
 import {
   ensureDefaultPriceList,
@@ -133,28 +139,48 @@ export async function getProductsPaginated(
   priceListId: number;
 }> {
   const priceListId = await findPriceListId(organizationId, filters?.priceListId);
-  if (!priceListId) {
-    const page = Math.max(1, filters?.page ?? 1);
-    const maxPageSize = 50_000;
-    const pageSize = Math.min(maxPageSize, Math.max(1, filters?.pageSize ?? 100));
-    return { products: [], total: 0, page, pageSize, priceListId: 0 };
-  }
+  return getListProducts(organizationId, priceListId, filters);
+}
+
+/** Isto, kad je cenovnik već nađen. */
+export async function getListProducts(
+  organizationId: number,
+  priceListId: number | null,
+  filters?: {
+    search?: string;
+    category?: string;
+    includeInactive?: boolean;
+    page?: number;
+    pageSize?: number;
+  },
+): Promise<{
+  products: Product[];
+  total: number;
+  page: number;
+  pageSize: number;
+  priceListId: number;
+}> {
   const page = Math.max(1, filters?.page ?? 1);
   const maxPageSize = 50_000;
   const pageSize = Math.min(maxPageSize, Math.max(1, filters?.pageSize ?? 100));
+  if (!priceListId) return { products: [], total: 0, page, pageSize, priceListId: 0 };
   const offset = (page - 1) * pageSize;
   const { where, params } = buildProductWhere(organizationId, priceListId, filters);
-
-  const countRows = await query<RowDataPacket[]>(
-    `SELECT COUNT(*) AS cnt FROM products ${where}`,
-    params,
-  );
-  const total = Number(countRows[0]?.cnt ?? 0);
 
   const rows = await query<ProductRow[]>(
     `SELECT * FROM products ${where} ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?`,
     [...params, pageSize, offset],
   );
+
+  /* Kad je sve stalo na prvu stranu, broj se već zna. */
+  let total = rows.length;
+  if (offset > 0 || rows.length >= pageSize) {
+    const countRows = await query<RowDataPacket[]>(
+      `SELECT COUNT(*) AS cnt FROM products ${where}`,
+      params,
+    );
+    total = Number(countRows[0]?.cnt ?? 0);
+  }
 
   return {
     products: rows.map(mapProduct),
@@ -169,7 +195,13 @@ export async function getProductCategories(
   organizationId: number,
   priceListId?: number,
 ): Promise<string[]> {
-  const listId = await findPriceListId(organizationId, priceListId);
+  return getListCategories(organizationId, await findPriceListId(organizationId, priceListId));
+}
+
+export async function getListCategories(
+  organizationId: number,
+  listId: number | null,
+): Promise<string[]> {
   if (!listId) return [];
   const rows = await query<RowDataPacket[]>(
     `SELECT category, MIN(sort_order) AS first_sort
@@ -246,6 +278,15 @@ export async function createProduct(
 
 const BULK_BATCH_SIZE = 200;
 
+async function executeOn(
+  connection: PoolConnection,
+  sql: string,
+  params: (string | number | null)[],
+): Promise<ResultSetHeader> {
+  const [result] = await connection.execute<ResultSetHeader>(sql, params);
+  return result;
+}
+
 export async function bulkUpsertProductsBySku(
   organizationId: number,
   priceListId: number,
@@ -259,6 +300,7 @@ export async function bulkUpsertProductsBySku(
     sort_order?: number;
     active?: boolean;
   }[],
+  connection: PoolConnection,
 ): Promise<{ inserted: number; updated: number }> {
   if (!rows.length) return { inserted: 0, updated: 0 };
 
@@ -279,7 +321,7 @@ export async function bulkUpsertProductsBySku(
   for (let i = 0; i < uniqueSkus.length; i += 500) {
     const batch = uniqueSkus.slice(i, i + 500);
     const placeholders = batch.map(() => "?").join(",");
-    const found = await query<RowDataPacket[]>(
+    const [found] = await connection.query<RowDataPacket[]>(
       `SELECT sku FROM products
        WHERE organization_id = ? AND price_list_id = ? AND sku IN (${placeholders})`,
       [organizationId, priceListId, ...batch],
@@ -315,7 +357,8 @@ export async function bulkUpsertProductsBySku(
       );
     }
 
-    await execute(
+    await executeOn(
+      connection,
       `INSERT INTO products
         (organization_id, price_list_id, sku, name, category, price, pdv_percent, measure_unit, sort_order, active)
        VALUES ${placeholders}
@@ -390,6 +433,21 @@ export async function getProductById(
   return rows[0] ? mapProduct(rows[0]) : null;
 }
 
+/** Više proizvoda odjednom, po ID-u. */
+export async function getProductsByIds(
+  organizationId: number,
+  ids: number[],
+): Promise<Map<number, Product>> {
+  const unique = [...new Set(ids.map(Number).filter(Number.isFinite))];
+  if (!unique.length) return new Map();
+  const rows = await query<ProductRow[]>(
+    `SELECT * FROM products
+     WHERE organization_id = ? AND id IN (${unique.map(() => "?").join(", ")})`,
+    [organizationId, ...unique],
+  );
+  return new Map(rows.map((row) => [row.id, mapProduct(row)]));
+}
+
 export async function getProductQuoteUsageCount(
   organizationId: number,
   id: number,
@@ -437,15 +495,18 @@ export async function deleteProduct(
 export async function replaceProductCatalog(
   organizationId: number,
   priceListId: number,
+  connection: PoolConnection,
 ): Promise<{
   deactivated: number;
   removed: number;
 }> {
-  const deactivate = await execute(
+  const deactivate = await executeOn(
+    connection,
     `UPDATE products SET active = 0 WHERE organization_id = ? AND price_list_id = ?`,
     [organizationId, priceListId],
   );
-  const removed = await execute(
+  const removed = await executeOn(
+    connection,
     `DELETE p FROM products p
      LEFT JOIN quote_items qi ON qi.product_id = p.id
      WHERE p.organization_id = ? AND p.price_list_id = ? AND p.active = 0 AND qi.id IS NULL`,

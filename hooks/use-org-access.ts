@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { sharedGet } from "@/lib/client-api";
 
 export function useOrgAccess() {
   const [access, setAccess] = useState({
@@ -12,15 +13,17 @@ export function useOrgAccess() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json()),
-      fetch("/api/settings", { credentials: "include" }).then((r) =>
-        r.ok ? r.json() : null,
+      sharedGet<{ authEnabled?: boolean; user?: { role?: string } | null }>("/api/auth/me").then(
+        (r) => r.data,
+      ),
+      sharedGet<{ membersCanLockQuotes?: boolean }>("/api/settings").then((r) =>
+        r.ok ? r.data : null,
       ),
     ])
       .then(([me, settings]) => {
         if (cancelled) return;
         const authOff = me?.authEnabled === false;
-        const role = me?.user?.role as string | undefined;
+        const role = me?.user?.role;
         const staff = authOff || role === "owner" || role === "admin";
         setAccess({
           loading: false,

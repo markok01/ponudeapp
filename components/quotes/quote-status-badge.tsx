@@ -25,7 +25,7 @@ export function QuoteStatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium tracking-wide",
+        "inline-flex items-center rounded-lg border px-2.5 py-1 text-[12px] font-medium tracking-wide",
         TONE[shown],
         className,
       )}

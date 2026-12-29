@@ -10,7 +10,7 @@ export default function PricingPage() {
   return (
     <PublicShell>
       <section className="mx-auto w-full max-w-5xl px-4 py-14 sm:px-6">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("marketing.pricingTitle")}</h1>
+        <h1 className="text-[34px] font-semibold tracking-[-0.03em]">{t("marketing.pricingTitle")}</h1>
         <p className="mt-2 mb-10 max-w-2xl text-muted-foreground">
           {t("marketing.pricingSubtitle")}
         </p>

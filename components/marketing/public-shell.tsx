@@ -7,13 +7,14 @@ import { AuthLanguageSwitcher } from "@/components/auth/auth-language-switcher";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n/locale-provider";
+import { SIGNUP_OPEN } from "@/lib/signup";
 
 export function PublicFooter() {
   const t = useTranslations();
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-border/80 bg-card/40">
+    <footer>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p className="text-xs text-muted-foreground">
           © {year} {t("common.appName")}. {t("marketing.footerNote")}
@@ -50,32 +51,40 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="dashboard-bg flex min-h-[100dvh] flex-col">
-      <header className="sticky top-0 z-20 border-b border-border/70 bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+      <header className="sticky top-3 z-20 mt-3 px-3">
+        <div className="mx-auto flex w-full max-w-[1000px] items-center justify-between gap-3 rounded-[20px] border border-border bg-card p-[11px] shadow-[var(--shadow-card)]">
           <Link href="/" className="min-w-0">
-            <AppLogo size="sm" appName={t("common.appName")} />
+            <AppLogo size="sm" appName={t("common.appName")} className="[&_p]:max-[480px]:hidden" />
           </Link>
-          <nav className="flex items-center gap-2 sm:gap-3">
+          <nav className="flex items-center gap-2">
             <Link
               href="/pricing"
-              className="hidden text-sm font-medium text-muted-foreground hover:text-foreground sm:inline"
+              className="hidden px-3 text-sm font-medium text-muted-foreground hover:text-foreground sm:inline"
             >
               {t("marketing.navPricing")}
             </Link>
             <AuthLanguageSwitcher />
-            <ThemeToggle />
+            <div className="max-[359px]:hidden">
+              <ThemeToggle />
+            </div>
             {signedIn ? (
-              <Button asChild size="sm">
+              <Button asChild>
                 <Link href="/app">{t("common.open")}</Link>
               </Button>
             ) : (
               <>
-                <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+                <Button
+                  asChild
+                  variant={SIGNUP_OPEN ? "ghost" : "default"}
+                  className={SIGNUP_OPEN ? "hidden sm:inline-flex" : undefined}
+                >
                   <Link href="/login">{t("auth.signIn")}</Link>
                 </Button>
-                <Button asChild size="sm">
-                  <Link href="/register">{t("marketing.ctaRegister")}</Link>
-                </Button>
+                {SIGNUP_OPEN ? (
+                  <Button asChild>
+                    <Link href="/register">{t("marketing.ctaRegister")}</Link>
+                  </Button>
+                ) : null}
               </>
             )}
           </nav>

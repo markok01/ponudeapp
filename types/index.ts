@@ -116,6 +116,18 @@ export interface Customer {
   created_at: string;
 }
 
+/** Ponuda u spisku kupaca: broj i vreme kad je napravljena. */
+export interface CustomerQuote {
+  id: number;
+  quote_number: string | null;
+  created_at: string;
+}
+
+export interface CustomerWithQuotes extends Customer {
+  /** Najnovija je prva. */
+  quotes: CustomerQuote[];
+}
+
 export interface CustomerInput {
   name: string;
   tax_id?: string | null;
@@ -188,4 +200,6 @@ export interface ImportPreviewDiff {
   sampleAdded: { sku: string; name: string; price: number }[];
   sampleUpdated: { sku: string; name: string; oldPrice: number; newPrice: number }[];
   sampleRemoved: { sku: string; name: string; price: number }[];
+  /** Redovi iz fajla koje vredi proveriti pre čuvanja. */
+  issues?: import("@/types/price-list").PriceListIssue[];
 }

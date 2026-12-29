@@ -33,7 +33,13 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
+  // Samo u razvoju: podrazumevani donji levi ugao prekriva nalog u meniju.
+  devIndicators: { position: "bottom-right" },
   serverExternalPackages: ["pdf-parse", "mysql2", "stripe"],
+  // pdf.js svoj drugi deo učitava tek u radu, pa ga Vercel sam ne bi poneo.
+  outputFileTracingIncludes: {
+    "/api/**": ["./node_modules/pdf-parse/lib/pdf.js/v2.0.550/build/*.js"],
+  },
   async headers() {
     return [
       {

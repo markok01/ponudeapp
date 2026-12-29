@@ -17,13 +17,13 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
     const result = await rollbackPriceListSnapshot(ctx.organizationId, listId);
     return NextResponse.json({
-      message: `Vraćeno ${result.restored} proizvoda iz snapshot-a`,
+      message: `Vraćeno ${result.restored} proizvoda`,
       ...result,
     });
   } catch (error) {
     console.error("POST /api/price-lists/[id]/rollback", error);
     const message =
-      error instanceof Error ? error.message : "Rollback nije uspeo";
+      error instanceof Error ? error.message : "Vraćanje nije uspelo";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

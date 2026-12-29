@@ -18,14 +18,14 @@ const PasswordInput = React.forwardRef<
       <Input
         ref={ref}
         type={visible ? "text" : "password"}
-        className={cn("pr-10", className)}
+        className={cn("pr-11", className)}
         {...props}
       />
       <button
         type="button"
         tabIndex={-1}
         aria-label={visible ? t("auth.hidePassword") : t("auth.showPassword")}
-        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         onClick={() => setVisible((v) => !v)}
       >
         {visible ? (

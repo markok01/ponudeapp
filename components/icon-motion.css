@@ -1,0 +1,272 @@
+/*
+ * Pokreti ikonica, istog trajanja i mekoće kao u glavnom meniju (sidebar-nav-icons.tsx).
+ * Pomeraju se samo delovi ikonice, nikad ceo svg, pa ne smetaju njegovim klasama (npr. rotate-180).
+ * Delovi se biraju po redosledu u lucide ikonici; bez pravila ovde ikonica stoji mirno.
+ */
+
+@keyframes icon-shift {
+  50% {
+    transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--a, 0deg)) scale(var(--s, 1));
+  }
+}
+@keyframes icon-turn {
+  to {
+    transform: rotate(var(--a));
+  }
+}
+@keyframes icon-draw {
+  from {
+    stroke-dasharray: var(--len, 24);
+    stroke-dashoffset: var(--len, 24);
+  }
+  to {
+    stroke-dasharray: var(--len, 24);
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes icon-blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+
+svg:is(.lucide, [data-icon])[data-playing] {
+  overflow: visible;
+
+  & > * {
+    transform-box: view-box;
+    transform-origin: var(--o, 12px 12px);
+    animation: 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s) both;
+  }
+
+  /* ─── Ceo znak se okrene ─── */
+
+  &:is(.lucide-plus, .lucide-x) > * {
+    --a: 90deg;
+    animation-name: icon-turn;
+  }
+  &.lucide-refresh-cw > * {
+    --a: 180deg;
+    animation-name: icon-turn;
+  }
+  &.lucide-rotate-cw > * {
+    --a: 360deg;
+    animation-name: icon-turn;
+  }
+  &.lucide-rotate-ccw > *,
+  &.lucide-history > :nth-child(-n + 2) {
+    --a: -360deg;
+    animation-name: icon-turn;
+  }
+  &.lucide-star > * {
+    --a: 72deg;
+    --o: 12px 12.6px;
+    animation-name: icon-turn;
+  }
+  &.lucide-sun > :not(:first-child) {
+    --a: 90deg;
+    animation-name: icon-turn;
+  }
+  &.lucide-clock > :nth-child(2) {
+    --a: 360deg;
+    animation-name: icon-turn;
+  }
+
+  /* ─── Strelica ili deo krene i vrati se ─── */
+
+  &.lucide-chevron-down > * {
+    --y: 3px;
+    animation-name: icon-shift;
+  }
+  &.lucide-chevron-up > * {
+    --y: -3px;
+    animation-name: icon-shift;
+  }
+  &.lucide-arrow-up-down > :nth-child(-n + 2) {
+    --y: 2.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-arrow-up-down > :nth-child(n + 3) {
+    --y: -2.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-list-filter > :nth-child(2) {
+    --x: 2.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-chevron-left > *,
+  &.lucide-panel-left-close > :nth-child(3) {
+    --x: -2.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-chevron-right > *,
+  &.lucide-panel-left-open > :nth-child(3) {
+    --x: 2.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-download > :is(:nth-child(1), :nth-child(3)),
+  &.lucide-arrow-down-to-line > :nth-child(-n + 2) {
+    --y: 3px;
+    animation-name: icon-shift;
+  }
+  &.lucide-upload > :nth-child(-n + 2),
+  &.lucide-file-up > :nth-child(n + 3) {
+    --y: -3px;
+    animation-name: icon-shift;
+  }
+  &.lucide-log-out > :nth-child(-n + 2) {
+    --x: 3px;
+    animation-name: icon-shift;
+  }
+  &.lucide-users > :nth-child(2),
+  &.lucide-users > :nth-child(3) {
+    --x: 2.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-copy > :first-child {
+    --x: 2px;
+    --y: 2px;
+    animation-name: icon-shift;
+  }
+  &.lucide-archive > :first-child {
+    --y: -3px;
+    animation-name: icon-shift;
+  }
+  &.lucide-package-open > :is(:nth-child(2), :nth-child(4)) {
+    --y: -2.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-printer > :nth-child(3) {
+    --y: 3px;
+    animation-name: icon-shift;
+  }
+  &.lucide-search > * {
+    --x: -1.5px;
+    --y: -1.5px;
+    --a: -14deg;
+    animation-name: icon-shift;
+  }
+  &.lucide-pencil > * {
+    --x: -1.5px;
+    --y: 1.5px;
+    --a: -12deg;
+    animation-name: icon-shift;
+  }
+  &.lucide-moon > * {
+    --a: -24deg;
+    animation-name: icon-shift;
+  }
+  &.lucide-sticky-note > :nth-child(2) {
+    --x: -1.5px;
+    --y: 1.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-coins > :is(:nth-child(2), :nth-child(4)) {
+    --y: -2.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-delete > * {
+    --x: -2.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-columns-3 > :nth-child(2) {
+    --x: -1.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-columns-3 > :nth-child(3) {
+    --x: 1.5px;
+    animation-name: icon-shift;
+  }
+  &.lucide-image-plus > :nth-child(-n + 2) {
+    --a: 90deg;
+    --o: 19px 5px;
+    animation-name: icon-turn;
+  }
+  &.lucide-sparkles > :first-child {
+    --s: 0.82;
+    --a: 20deg;
+    animation-name: icon-shift;
+  }
+  &.lucide-sparkles > :not(:first-child) {
+    --s: 1.25;
+    animation-name: icon-shift;
+  }
+  &.lucide-grip-horizontal > :nth-child(-n + 3) {
+    --y: -2px;
+    animation-name: icon-shift;
+  }
+  &.lucide-grip-horizontal > :nth-child(n + 4) {
+    --y: 2px;
+    animation-name: icon-shift;
+  }
+  &:is(.lucide-smartphone, .lucide-monitor) > * {
+    --a: -8deg;
+    animation-name: icon-shift;
+  }
+  /* Znak od jednog poteza samo malo poraste: kad bi se ispisivao, na tren bi nestao. */
+  &.lucide-check > * {
+    --s: 1.22;
+    animation-name: icon-shift;
+  }
+  &.lucide-minus > * {
+    --s: 0.55;
+    animation-name: icon-shift;
+  }
+  &.lucide-table-2 > * {
+    --s: 0.88;
+    animation-name: icon-shift;
+  }
+  /* Poklopac kante se podigne */
+  &.lucide-trash-2 > :nth-child(n + 4) {
+    --y: -1.5px;
+    --a: 14deg;
+    --o: 20px 6px;
+    animation-name: icon-shift;
+  }
+  &[data-icon="info"] > :not(:first-child) {
+    --y: -1.2px;
+    animation-name: icon-shift;
+  }
+
+  /* ─── Oko trepne ─── */
+
+  &:is(.lucide-eye, .lucide-eye-off) > :not([d="m2 2 20 20"]) {
+    animation-name: icon-blink;
+  }
+
+  /* ─── Linija se ispiše ─── */
+
+  &:is(.lucide-circle-check, .lucide-shield-check) > :nth-child(2),
+  &.lucide-credit-card > :nth-child(2),
+  &.lucide-book-open > :first-child,
+  &.lucide-calendar-days > :nth-child(4),
+  &.lucide-save > :nth-child(2),
+  &.lucide-mail > :first-child,
+  &.lucide-list-checks > :nth-child(n + 4),
+  &.lucide-menu > :nth-child(2),
+  &.lucide-type > :first-child,
+  &:is(.lucide-file-text, .lucide-file-spreadsheet) > :nth-child(n + 3) {
+    animation-name: icon-draw;
+  }
+  &.lucide-file-text > :nth-last-child(2),
+  &.lucide-list-checks > :nth-child(4),
+  &.lucide-file-spreadsheet > :nth-child(n + 4) {
+    --d: 0.08s;
+  }
+  &.lucide-file-text > :last-child,
+  &.lucide-file-spreadsheet > :nth-child(n + 5) {
+    --d: 0.16s;
+  }
+}
+
+/* Avionče na „Pošalji“ ima svoj let (fold-send.tsx); translate mu ne dira transform. */
+@keyframes icon-plane {
+  50% {
+    translate: 2.5px -2.5px;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .fold-send[data-state="ready"]:not(:disabled):hover .fold-send__paper {
+    animation: icon-plane 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}

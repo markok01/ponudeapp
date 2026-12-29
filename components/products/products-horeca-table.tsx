@@ -1,23 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, RotateCcw, Save, Trash2 } from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/client-api";
+import { HoldDeleteButton, SaveButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProductNameTooltip } from "@/components/ui/product-name-tooltip";
 import type { Product } from "@/types";
 import {
+  formatPriceHorecaAmount,
   groupProductsByCategory,
-  HORECA_BRAND_BG,
-  HORECA_HEADER_BG,
   sortProductsCatalogOrder,
+  type ProductCategoryGroup,
 } from "@/utils/catalog-display";
 import { CatalogTableShell } from "@/components/catalog/catalog-table-shell";
 import { RowHeightHandle } from "@/components/catalog/row-height-handle";
 import { ResizableColumnHead } from "@/components/catalog/resizable-column-head";
 import { useProductsCatalogLayout } from "@/components/catalog/products-catalog-layout-context";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { RowGlide } from "@/components/ui/row-glide";
+import { useGradualCount } from "@/hooks/use-gradual-count";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import type { ProductsCatalogColumnKey } from "@/lib/products-catalog-layout";
 import type { TranslateFn } from "@/lib/i18n/translate";
@@ -50,10 +53,7 @@ function parsePdvInput(raw: string): number | null {
 }
 
 function priceInputValue(price: number): string {
-  return new Intl.NumberFormat("sr-RS", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(price);
+  return formatPriceHorecaAmount(price);
 }
 
 function rowDraftFromProduct(product: Product): RowDraft {
@@ -130,6 +130,39 @@ function buildPatchFromDraft(
   };
 }
 
+type KeyedGroup = ProductCategoryGroup & { key: string };
+
+/** Prvih `count` redova, sa brendovima kojima pripadaju. */
+function firstRows(groups: KeyedGroup[], count: number): KeyedGroup[] {
+  const result: KeyedGroup[] = [];
+  let left = count;
+  for (const group of groups) {
+    if (left <= 0) break;
+    result.push(
+      group.products.length <= left ? group : { ...group, products: group.products.slice(0, left) },
+    );
+    left -= group.products.length;
+  }
+  return result;
+}
+
+/** Radi za više proizvoda uporedo, ali ne zatrpava server. Prva greška prekida ostatak. */
+async function forEachProduct(items: Product[], work: (item: Product) => Promise<void>) {
+  const queue = [...items];
+  const errors: unknown[] = [];
+  async function worker() {
+    for (let item = queue.shift(); item && !errors.length; item = queue.shift()) {
+      await work(item).catch((error: unknown) => {
+        errors.push(error);
+      });
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (errors.length) throw errors[0];
+}
+
+type SavedCatalog = { products: Product[]; brands: Record<string, string> };
+
 interface ProductsHorecaTableProps {
   products: Product[];
   onProductUpdated: (product: Product) => void;
@@ -155,17 +188,24 @@ export function ProductsHorecaTable({
     cellMetrics,
     containerWidth,
   } = useProductsCatalogLayout();
-  const sorted = sortProductsCatalogOrder(products);
-  const groups = groupProductsByCategory(sorted, t("catalog.other"));
+  const groups = useMemo(
+    () =>
+      groupProductsByCategory(sortProductsCatalogOrder(products), t("catalog.other")).map(
+        (group) => ({ ...group, key: groupKey(group.products) }),
+      ),
+    [products, t],
+  );
+  const shown = useGradualCount(products.length);
+  const shownGroups = useMemo(() => firstRows(groups, shown), [groups, shown]);
 
   const [rowDrafts, setRowDrafts] = useState<Record<number, RowDraft>>({});
   const [brandDrafts, setBrandDrafts] = useState<Record<string, string>>({});
   const [baselineRows, setBaselineRows] = useState<Record<number, RowDraft>>({});
   const [baselineBrands, setBaselineBrands] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<Product | null>(null);
-  const [deleteQuoteCount, setDeleteQuoteCount] = useState(0);
+  const undoRef = useRef<SavedCatalog | null>(null);
+  /** Sačuvano, a Poništi još važi: traka ostaje dok fitilj ne dogori. */
+  const [undoable, setUndoable] = useState(false);
 
   const productIdsKey = useMemo(
     () =>
@@ -202,7 +242,7 @@ export function ProductsHorecaTable({
   const dirtyBrandKeys = useMemo(() => {
     const keys = new Set<string>();
     for (const group of groups) {
-      const key = groupKey(group.products);
+      const key = group.key;
       const draft = (brandDrafts[key] ?? "").trim();
       const baseline = (baselineBrands[key] ?? "").trim();
       if (draft !== baseline) {
@@ -250,16 +290,32 @@ export function ProductsHorecaTable({
     if (!hasUnsavedChanges) return;
 
     setSaving(true);
+    const before: SavedCatalog = {
+      products: products.filter(
+        (p) =>
+          dirtyRowIds.has(p.id) ||
+          groups.some(
+            (g) => dirtyBrandKeys.has(g.key) && g.products.includes(p),
+          ),
+      ),
+      brands: Object.fromEntries(
+        groups
+          .map((g) => [g.key, g.groupLabel] as const)
+          .filter(([key]) => dirtyBrandKeys.has(key)),
+      ),
+    };
+    undoRef.current = before;
+    setUndoable(true);
     let savedCount = 0;
 
     try {
       for (const group of groups) {
-        const key = groupKey(group.products);
+        const key = group.key;
         if (!dirtyBrandKeys.has(key)) continue;
 
         const nextCategory = (brandDrafts[key] ?? group.groupLabel).trim() || null;
         const label = nextCategory ?? t("catalog.other");
-        for (const product of group.products) {
+        await forEachProduct(group.products, async (product) => {
           const res = await fetch(`/api/products/${product.id}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -270,20 +326,19 @@ export function ProductsHorecaTable({
           onProductUpdated(data);
           syncRowFromProduct(data);
           savedCount++;
-        }
+        });
         syncBrandBaseline(key, label);
       }
 
-      for (const product of products) {
-        if (!dirtyRowIds.has(product.id)) continue;
-
+      const dirty = products.filter((product) => dirtyRowIds.has(product.id));
+      await forEachProduct(dirty, async (product) => {
         const draft = rowDrafts[product.id];
-        if (!draft) continue;
+        if (!draft) return;
 
         const patch = buildPatchFromDraft(product, draft);
         if (!patch) {
           toast.error(t("products.validateRow", { sku: product.sku }));
-          continue;
+          return;
         }
 
         const res = await fetch(`/api/products/${product.id}`, {
@@ -296,7 +351,7 @@ export function ProductsHorecaTable({
         onProductUpdated(data);
         syncRowFromProduct(data);
         savedCount++;
-      }
+      });
 
       if (savedCount > 0) {
         toast.success(
@@ -306,29 +361,53 @@ export function ProductsHorecaTable({
         );
       } else if (hasUnsavedChanges) {
         toast.error(t("products.nothingSaved"));
+        throw new Error("nothing saved");
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("products.saveFailed"));
+      setUndoable(false);
+      if (!(error instanceof Error && error.message === "nothing saved")) {
+        toast.error(errorText(error, t("products.saveFailed")));
+      }
+      throw error;
     } finally {
       setSaving(false);
     }
   }
 
-  async function requestDeleteProduct(product: Product) {
+  /** Upisuje proizvode kakvi su bili pre poslednjeg čuvanja. */
+  async function undoSave() {
+    const before = undoRef.current;
+    if (!before) return;
+    setSaving(true);
     try {
-      const res = await fetch(`/api/products/${product.id}/usage`);
-      const data = await res.json();
-      setDeleteQuoteCount(res.ok ? Number(data.quoteCount ?? 0) : 0);
-    } catch {
-      setDeleteQuoteCount(0);
+      await forEachProduct(before.products, async (product) => {
+        const res = await fetch(`/api/products/${product.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sku: product.sku,
+            name: product.name,
+            category: product.category,
+            price: product.price,
+            pdv_percent: product.pdv_percent,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        onProductUpdated(data);
+        syncRowFromProduct(data);
+      });
+      for (const [key, label] of Object.entries(before.brands)) syncBrandBaseline(key, label);
+      toast.message(t("buttons.undone"));
+    } catch (error) {
+      toast.error(errorText(error, t("products.saveFailed")));
+    } finally {
+      setSaving(false);
+      setUndoable(false);
     }
-    setPendingDelete(product);
   }
 
-  async function confirmDeleteProduct() {
-    if (!pendingDelete) return;
-    const product = pendingDelete;
-    setDeletingId(product.id);
+  async function deleteProduct(product: Product) {
     try {
       const res = await fetch(`/api/products/${product.id}`, {
         method: "DELETE",
@@ -336,35 +415,40 @@ export function ProductsHorecaTable({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       toast.success(data.message ?? t("products.productRemoved"));
-      onProductDeleted(product.id);
-      setRowDrafts((prev) => {
-        const next = { ...prev };
-        delete next[product.id];
-        return next;
-      });
-      setPendingDelete(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("products.deleteFailed"));
-    } finally {
-      setDeletingId(null);
+      toast.error(errorText(error, t("products.deleteFailed")));
+      throw error;
     }
   }
+
+  function forgetProduct(productId: number) {
+    onProductDeleted(productId);
+    setRowDrafts((prev) => {
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+  }
+
+  // Redovi se pamte, pa radnje moraju da budu stalno iste, a da rade sa najnovijim stanjem.
+  const actions = useRef({ deleteProduct, forgetProduct });
+  useEffect(() => {
+    actions.current = { deleteProduct, forgetProduct };
+  });
+  const remove = useCallback((product: Product) => actions.current.deleteProduct(product), []);
+  const removed = useCallback((id: number) => actions.current.forgetProduct(id), []);
 
   if (!products.length) return null;
 
   return (
-    <div className="space-y-3 max-md:pb-24">
+    <div className="space-y-2">
       <CatalogTableShell
-        className="max-md:mx-0.5"
         onWidthChange={setContainerWidth}
-        scrollHint={
-          <p className="scroll-hint-label px-3 pt-2 max-lg:block lg:hidden">
-            {t("catalog.mobileTableHint")}
-          </p>
-        }
+        maxHeightClass="max-h-[min(calc(100dvh-12rem),560px)] overflow-x-auto overflow-y-auto overscroll-contain max-md:max-h-[min(62dvh,calc(100dvh-10rem))] max-md:touch-pan-x md:max-h-[max(20rem,calc(100dvh-13rem))]"
       >
+        <RowGlide resetKey={productIdsKey}>
         <table
-          className="catalog-table catalog-table-products w-full border-collapse text-sm"
+          className="catalog-table catalog-table-products w-full border-separate border-spacing-0 text-sm"
           style={{
             tableLayout: "fixed",
             width: "100%",
@@ -382,47 +466,95 @@ export function ProductsHorecaTable({
               />
             ))}
           </colgroup>
+          <thead>
+            <tr>
+              <ResizableColumnHead
+                className="catalog-col-sku"
+                headerFontPx={headerFontPx}
+                onResize={(d) => resizeCol("sku", d)}
+              >
+                {t("catalog.sku")}
+              </ResizableColumnHead>
+              <ResizableColumnHead
+                className="catalog-col-name"
+                headerFontPx={headerFontPx}
+                onResize={(d) => resizeCol("name", d)}
+              >
+                {t("catalog.article")}
+              </ResizableColumnHead>
+              <ResizableColumnHead
+                className="catalog-col-brand max-md:hidden"
+                headerFontPx={headerFontPx}
+                onResize={(d) => resizeCol("brand", d)}
+              >
+                {t("catalog.brand")}
+              </ResizableColumnHead>
+              <ResizableColumnHead
+                align="right"
+                className="catalog-col-price"
+                headerFontPx={headerFontPx}
+                onResize={(d) => resizeCol("price", d)}
+              >
+                {t("catalog.unitPrice")}
+              </ResizableColumnHead>
+              <ResizableColumnHead
+                align="center"
+                className="catalog-col-pdv"
+                headerFontPx={headerFontPx}
+                onResize={(d) => resizeCol("pdv", d)}
+              >
+                {t("catalog.vat")}
+              </ResizableColumnHead>
+              <ResizableColumnHead
+                align="center"
+                className="catalog-col-actions"
+                headerFontPx={headerFontPx}
+                resizable={false}
+              >
+                {""}
+              </ResizableColumnHead>
+            </tr>
+          </thead>
           <tbody>
-            {groups.map((group) => (
+            {shownGroups.map((group) => (
               <EditableGroupBlock
-                key={`${group.groupLabel}-${group.products.map((p) => p.id).join("-")}`}
+                key={group.groupKey}
                 groupLabel={group.groupLabel}
-                groupKey={groupKey(group.products)}
+                groupKey={group.key}
                 products={group.products}
                 rowDrafts={rowDrafts}
-                brandDraft={brandDrafts[groupKey(group.products)] ?? group.groupLabel}
+                brandDraft={brandDrafts[group.key] ?? group.groupLabel}
                 dirtyRowIds={dirtyRowIds}
-                isBrandDirty={dirtyBrandKeys.has(groupKey(group.products))}
-                deletingId={deletingId}
+                isBrandDirty={dirtyBrandKeys.has(group.key)}
                 onRowDraftChange={updateRowDraft}
                 onBrandDraftChange={updateBrandDraft}
                 readOnly={readOnly}
-                onDelete={requestDeleteProduct}
-                resizeCol={resizeCol}
+                onDelete={remove}
+                onDeleted={removed}
                 rowHeightPx={layout.rowHeightPx}
-                headerFontPx={headerFontPx}
                 cellMetrics={cellMetrics}
                 t={t}
               />
             ))}
           </tbody>
         </table>
+        </RowGlide>
       </CatalogTableShell>
       <div className="flex justify-center">
-        <RowHeightHandle
-          onResize={resizeRowHeight}
-          title={t("quotes.resizeRows")}
-        />
+        <div className="max-md:hidden">
+          <RowHeightHandle
+            onResize={resizeRowHeight}
+            title={t("quotes.resizeRows")}
+          />
+        </div>
       </div>
 
-      {readOnly ? null : (
+      {readOnly || !(hasUnsavedChanges || saving || undoable) ? null : (
       <div
         className={cn(
-          "flex flex-col gap-3 rounded-[var(--radius)] border px-3 py-3 transition-colors sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4",
-          "max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-0 max-md:border-x-0 max-md:border-b-0 max-md:bg-background/95 max-md:shadow-[0_-8px_24px_rgba(0,0,0,0.06)] max-md:backdrop-blur-md max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
-          hasUnsavedChanges
-            ? "border-amber-400/40 bg-amber-500/8 dark:bg-amber-400/10"
-            : "border-dashed border-border bg-muted/25",
+          "pb-save flex flex-col gap-3 rounded-xl border p-2 pl-3 transition-colors sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
+          "bg-card shadow-[var(--shadow-pop)]",
+          hasUnsavedChanges ? "border-amber-400/50" : "border-border",
         )}
       >
         <div className="min-w-0 space-y-0.5">
@@ -438,65 +570,32 @@ export function ProductsHorecaTable({
               </p>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">{t("products.noUnsaved")}</p>
+            <p className="text-sm font-medium">{t("products.changesSaved")}</p>
           )}
         </div>
-        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full sm:w-auto"
-            onClick={undoAllChanges}
+        <div className="flex shrink-0 gap-2 max-sm:[&>*]:flex-1">
+          {hasUnsavedChanges ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={undoAllChanges}
+              disabled={saving}
+            >
+              <RotateCcw className="h-4 w-4" />
+              {t("common.undo")}
+            </Button>
+          ) : null}
+          <SaveButton
+            onCommit={saveAllChanges}
+            onUndo={undoSave}
+            onSettled={() => setUndoable(false)}
             disabled={!hasUnsavedChanges || saving}
           >
-            <RotateCcw className="h-4 w-4" />
-            {t("common.undo")}
-          </Button>
-          <Button
-            type="button"
-            className="w-full sm:w-auto"
-            onClick={() => void saveAllChanges()}
-            disabled={!hasUnsavedChanges || saving}
-          >
-            {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Save className="h-4 w-4" />
-            )}
             {t("products.saveChanges")}
-          </Button>
+          </SaveButton>
         </div>
       </div>
       )}
-
-      <ConfirmDialog
-        open={Boolean(pendingDelete)}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
-        title={t("products.deleteTitle")}
-        description={
-          pendingDelete ? (
-            <>
-              <strong>{pendingDelete.name}</strong> ({pendingDelete.sku})
-              {deleteQuoteCount > 0 ? (
-                <span className="mt-2 block text-amber-800 dark:text-amber-200">
-                  {t(
-                    deleteQuoteCount === 1
-                      ? "products.deleteInQuotes"
-                      : "products.deleteInQuotesMany",
-                    { count: deleteQuoteCount },
-                  )}
-                </span>
-              ) : (
-                <span className="mt-2 block">{t("products.deletePermanent")}</span>
-              )}
-            </>
-          ) : null
-        }
-        confirmLabel={deleteQuoteCount > 0 ? t("products.deactivate") : t("common.delete")}
-        destructive
-        loading={deletingId !== null}
-        onConfirm={() => void confirmDeleteProduct()}
-      />
     </div>
   );
 }
@@ -509,14 +608,12 @@ function EditableGroupBlock({
   brandDraft,
   dirtyRowIds,
   isBrandDirty,
-  deletingId,
   readOnly = false,
   onRowDraftChange,
   onBrandDraftChange,
   onDelete,
-  resizeCol,
+  onDeleted,
   rowHeightPx,
-  headerFontPx,
   cellMetrics,
   t,
 }: {
@@ -527,14 +624,12 @@ function EditableGroupBlock({
   brandDraft: string;
   dirtyRowIds: Set<number>;
   isBrandDirty: boolean;
-  deletingId: number | null;
   readOnly?: boolean;
   onRowDraftChange: (id: number, patch: Partial<RowDraft>) => void;
   onBrandDraftChange: (key: string, value: string) => void;
-  onDelete: (product: Product) => void;
-  resizeCol: (key: ProductsCatalogColumnKey, delta: number) => void;
+  onDelete: (product: Product) => Promise<void>;
+  onDeleted: (productId: number) => void;
   rowHeightPx: number;
-  headerFontPx: number;
   cellMetrics: (key: ProductsCatalogColumnKey) => import("@/lib/catalog-table-layout").CellMetrics;
   t: TranslateFn;
 }) {
@@ -542,100 +637,35 @@ function EditableGroupBlock({
 
   return (
     <>
-      <tr className={cn(HORECA_BRAND_BG, "catalog-brand-row")}>
-        <td
-          colSpan={COL_COUNT}
-          className="border border-border/50 px-2"
-          style={{
-            height: Math.max(26, rowHeightPx),
-            paddingTop: nameMetrics.paddingYPx,
-            paddingBottom: nameMetrics.paddingYPx,
-          }}
-        >
-          <Input
-            className={cn(
-              "w-full min-w-0 border-transparent bg-white/10 text-center font-bold uppercase tracking-wide text-white shadow-none placeholder:text-white/50 focus-visible:border-white/40 focus-visible:bg-white/15 focus-visible:ring-1 focus-visible:ring-white/50",
-              isBrandDirty && "ring-1 ring-inset ring-amber-300",
-            )}
-            style={{
-              height: Math.max(22, rowHeightPx - 4),
-              fontSize: nameMetrics.fontPx,
-            }}
-            value={brandDraft}
-            readOnly={readOnly}
-            placeholder={t("products.brandCategory")}
-            onChange={(e) => onBrandDraftChange(gKey, e.target.value)}
-            onClick={(e) => e.stopPropagation()}
-          />
+      <tr>
+        <td colSpan={COL_COUNT} className="p-0">
+          <div
+            className={cn("ui-brand", isBrandDirty && "ring-1 ring-inset ring-amber-400")}
+            style={{ fontSize: nameMetrics.fontPx }}
+          >
+            <input
+              className="h-8 min-w-0 flex-1 bg-transparent uppercase tracking-[inherit] outline-none placeholder:text-muted-foreground"
+              value={brandDraft}
+              readOnly={readOnly}
+              placeholder={t("products.brandCategory")}
+              aria-label={t("products.brandCategory")}
+              onChange={(e) => onBrandDraftChange(gKey, e.target.value)}
+            />
+          </div>
         </td>
       </tr>
-      <tr className={HORECA_HEADER_BG}>
-        <ResizableColumnHead
-          align="center"
-          className="catalog-col-sku"
-          rowHeightPx={rowHeightPx}
-          headerFontPx={headerFontPx}
-          onResize={(d) => resizeCol("sku", d)}
-        >
-          {t("catalog.sku")}
-        </ResizableColumnHead>
-        <ResizableColumnHead
-          className="catalog-col-name"
-          rowHeightPx={rowHeightPx}
-          headerFontPx={headerFontPx}
-          onResize={(d) => resizeCol("name", d)}
-        >
-          {t("catalog.article")}
-        </ResizableColumnHead>
-        <ResizableColumnHead
-          className="catalog-col-brand max-md:hidden"
-          rowHeightPx={rowHeightPx}
-          headerFontPx={headerFontPx}
-          onResize={(d) => resizeCol("brand", d)}
-        >
-          {t("catalog.brand")}
-        </ResizableColumnHead>
-        <ResizableColumnHead
-          align="right"
-          className="catalog-col-price"
-          rowHeightPx={rowHeightPx}
-          headerFontPx={headerFontPx}
-          onResize={(d) => resizeCol("price", d)}
-        >
-          {t("catalog.unitPrice")}
-        </ResizableColumnHead>
-        <ResizableColumnHead
-          align="center"
-          className="catalog-col-pdv"
-          rowHeightPx={rowHeightPx}
-          headerFontPx={headerFontPx}
-          onResize={(d) => resizeCol("pdv", d)}
-        >
-          {t("catalog.vat")}
-        </ResizableColumnHead>
-        <ResizableColumnHead
-          align="center"
-          className="catalog-col-actions"
-          rowHeightPx={rowHeightPx}
-          headerFontPx={headerFontPx}
-          resizable={false}
-        >
-          {""}
-        </ResizableColumnHead>
-      </tr>
-      {products.map((product, index) => (
+      {products.map((product) => (
         <EditableProductRow
           key={product.id}
           product={product}
-          draft={rowDrafts[product.id] ?? rowDraftFromProduct(product)}
-          stripe={index % 2 === 0}
+          draft={rowDrafts[product.id]}
           isDirty={dirtyRowIds.has(product.id)}
-          isDeleting={deletingId === product.id}
           rowHeightPx={rowHeightPx}
           cellMetrics={cellMetrics}
           readOnly={readOnly}
-          onDraftChange={(patch) => onRowDraftChange(product.id, patch)}
-          onDelete={() => onDelete(product)}
+          onRowDraftChange={onRowDraftChange}
+          onDelete={onDelete}
+          onDeleted={onDeleted}
           t={t}
         />
       ))}
@@ -647,17 +677,21 @@ function ProductsDataCell({
   colKey,
   children,
   className,
+  label,
 }: {
   colKey: ProductsCatalogColumnKey;
   children: React.ReactNode;
   className?: string;
+  /** Natpis ispred polja na telefonu, gde nema zaglavlja tabele. */
+  label?: string;
 }) {
   const { cellMetrics } = useProductsCatalogLayout();
   const m = cellMetrics(colKey);
 
   return (
     <td
-      className={cn("catalog-cell border border-border/40", className)}
+      data-label={label}
+      className={cn("catalog-cell", className)}
       style={{
         height: m.rowHeightPx,
         maxHeight: m.rowHeightPx,
@@ -665,7 +699,7 @@ function ProductsDataCell({
         lineHeight: 1.25,
         paddingTop: m.paddingYPx,
         paddingBottom: m.paddingYPx,
-        paddingLeft: 4,
+        paddingLeft: colKey === "sku" ? 8 : 4,
         paddingRight: 4,
         verticalAlign: "middle",
       }}
@@ -675,33 +709,33 @@ function ProductsDataCell({
   );
 }
 
-function EditableProductRow({
+const EditableProductRow = memo(function EditableProductRow({
   product,
-  draft,
-  stripe,
+  draft: saved,
   isDirty,
-  isDeleting,
   rowHeightPx,
   cellMetrics,
   readOnly = false,
-  onDraftChange,
+  onRowDraftChange,
   onDelete,
+  onDeleted,
   t,
 }: {
   product: Product;
-  draft: RowDraft;
-  stripe: boolean;
+  draft: RowDraft | undefined;
   isDirty: boolean;
-  isDeleting: boolean;
   rowHeightPx: number;
   readOnly?: boolean;
   cellMetrics: (key: ProductsCatalogColumnKey) => import("@/lib/catalog-table-layout").CellMetrics;
-  onDraftChange: (patch: Partial<RowDraft>) => void;
-  onDelete: () => void;
+  onRowDraftChange: (id: number, patch: Partial<RowDraft>) => void;
+  onDelete: (product: Product) => Promise<void>;
+  onDeleted: (productId: number) => void;
   t: TranslateFn;
 }) {
+  const draft = saved ?? rowDraftFromProduct(product);
+  const onDraftChange = (patch: Partial<RowDraft>) => onRowDraftChange(product.id, patch);
   const inputClass =
-    "w-full min-w-0 border-transparent bg-transparent shadow-none focus-visible:border-input focus-visible:bg-background focus-visible:ring-1";
+    "min-w-0 rounded-lg border-transparent bg-transparent focus-visible:bg-card";
 
   const inputStyle = (key: ProductsCatalogColumnKey) => {
     const m = cellMetrics(key);
@@ -716,16 +750,16 @@ function EditableProductRow({
 
   return (
     <tr
+      data-glide-row
       className={cn(
-        stripe ? "bg-card" : "bg-muted/25",
-        isDirty && "bg-amber-500/8 dark:bg-amber-400/10",
-        isDeleting && "opacity-50",
+        "[&>td:first-child]:rounded-l-xl [&>td:last-child]:rounded-r-xl",
+        isDirty && "[&>td]:bg-amber-500/10",
       )}
       style={{ height: rowHeightPx }}
     >
       <ProductsDataCell colKey="sku" className="catalog-col-sku catalog-cell-sku">
         <Input
-          className={cn(inputClass, "font-mono")}
+          className={cn(inputClass, "text-muted-foreground")}
           style={inputStyle("sku")}
           readOnly={readOnly}
           value={draft.sku}
@@ -736,7 +770,7 @@ function EditableProductRow({
       <ProductsDataCell colKey="name" className="catalog-col-name">
         <ProductNameTooltip text={draft.name} className="block w-full min-w-0">
           <Input
-            className={cn(inputClass, "truncate")}
+            className={cn(inputClass, "truncate font-medium")}
             style={inputStyle("name")}
             readOnly={readOnly}
           value={draft.name}
@@ -760,7 +794,7 @@ function EditableProductRow({
         className="catalog-col-price catalog-cell-price"
       >
         <Input
-          className={cn(inputClass, "text-right font-mono tabular-nums")}
+          className={cn(inputClass, "text-right ui-price font-semibold tabular-nums")}
           style={inputStyle("price")}
           inputMode="decimal"
           readOnly={readOnly}
@@ -769,9 +803,9 @@ function EditableProductRow({
           onClick={(e) => e.stopPropagation()}
         />
       </ProductsDataCell>
-      <ProductsDataCell colKey="pdv" className="catalog-col-pdv">
+      <ProductsDataCell colKey="pdv" className="catalog-col-pdv" label={t("catalog.vat")}>
         <Input
-          className={cn(inputClass, "text-center font-mono")}
+          className={cn(inputClass, "text-center tabular-nums text-muted-foreground")}
           style={inputStyle("pdv")}
           inputMode="decimal"
           readOnly={readOnly}
@@ -782,24 +816,17 @@ function EditableProductRow({
       </ProductsDataCell>
       <ProductsDataCell colKey="actions" className="catalog-col-actions text-center">
         {readOnly ? null : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          style={{ width: btnSize, height: btnSize }}
-          disabled={isDeleting}
-          onClick={onDelete}
-          title={t("products.deleteProduct")}
-        >
-          {isDeleting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Trash2 className="h-4 w-4" />
-          )}
-        </Button>
+          <HoldDeleteButton
+            iconOnly
+            duration={1000}
+            className="ui-bare-delete rounded-lg"
+            style={{ width: btnSize, height: btnSize }}
+            label={`${t("buttons.holdDelete")}: ${product.name}`}
+            onConfirm={() => onDelete(product)}
+            onSettled={() => onDeleted(product.id)}
+          />
         )}
       </ProductsDataCell>
     </tr>
   );
-}
+});
