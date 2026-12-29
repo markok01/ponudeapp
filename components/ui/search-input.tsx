@@ -13,15 +13,15 @@ interface SearchInputProps extends Omit<React.ComponentProps<typeof Input>, "typ
 /** Istaknuto polje za pretragu — isto na cenovniku, novoj ponudi i kupcima. */
 const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
   ({ className, wrapperClassName, compact = false, placeholder, ...props }, ref) => (
-    <div className={cn("relative min-w-0", wrapperClassName)}>
+    <div className={cn("search-field relative min-w-0", wrapperClassName)}>
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute left-1.5 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-[var(--radius-sm)] bg-primary text-primary-foreground",
-          compact ? "h-7 w-7" : "h-8 w-8",
+          "search-field__icon pointer-events-none absolute inset-y-0 left-0 flex items-center justify-center",
+          compact ? "w-10" : "w-11",
         )}
       >
-        <Search className="h-4 w-4" strokeWidth={2.25} />
+        <Search className="h-4.5 w-4.5" strokeWidth={2.5} />
       </span>
       <Input
         ref={ref}
@@ -29,11 +29,8 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
         placeholder={placeholder}
         aria-label={placeholder}
         className={cn(
-          // "!" jer globalno `* { border-color }` inače pregazi boju okvira
-          "border-primary/45! bg-accent font-medium shadow-[var(--shadow-soft)]",
-          "placeholder:font-normal placeholder:text-muted-foreground",
-          "hover:border-primary/70! focus-visible:border-primary! focus-visible:bg-card",
-          compact ? "h-10 pl-11" : "h-11 pl-12",
+          "search-field__input font-medium",
+          compact ? "h-10 pl-13" : "h-11 pl-14",
           className,
         )}
         {...props}
