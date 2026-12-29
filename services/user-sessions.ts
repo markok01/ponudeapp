@@ -60,11 +60,8 @@ export interface ResolvedSession {
   deviceId: string | null;
 }
 
-export function getMaxDevices(): number {
-  const raw = process.env.MAX_DEVICES?.trim();
-  const n = raw ? Number(raw) : 3;
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 3;
-}
+/** Na koliko uređaja „Korisnik“ može da bude prijavljen odjednom. Vlasnik i admin nemaju ograničenje. */
+const MAX_DEVICES = 5;
 
 export function getAdminCreateUserCooldownMs(): number {
   const raw = process.env.ADMIN_CREATE_USER_COOLDOWN_SEC?.trim();
@@ -240,7 +237,7 @@ async function isAdminUser(userId: number): Promise<boolean> {
 export async function assertCanCreateSession(userId: number): Promise<void> {
   if (await isAdminUser(userId)) return;
 
-  const max = getMaxDevices();
+  const max = MAX_DEVICES;
   const active = await countActiveSessions(userId);
   if (active >= max) {
     throw new DeviceLimitError(max);
@@ -519,7 +516,7 @@ export async function listUserLoginSummaries(
     ORDER BY s.last_seen_at DESC
   `, [organizationId]);
 
-  const maxRegular = getMaxDevices();
+  const maxRegular = MAX_DEVICES;
   const byUser = new Map<number, UserLoginSummary>();
 
   for (const row of rows) {
