@@ -996,6 +996,37 @@ body.quote-panel-drag-active * {
   pointer-events: none;
 }
 
+/* Istaknuto polje za pretragu — pun okvir u boji teme + mek sjaj */
+.search-field__icon {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.search-field__input {
+  border: 2px solid var(--primary);
+  background: var(--card);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--price) 20%, transparent),
+    0 4px 14px color-mix(in srgb, var(--price) 22%, transparent);
+}
+
+.search-field__input::placeholder {
+  color: color-mix(in srgb, var(--foreground) 70%, transparent);
+}
+
+.search-field__input:hover {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--price) 30%, transparent),
+    0 4px 16px color-mix(in srgb, var(--price) 30%, transparent);
+}
+
+.search-field__input:focus-visible {
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--price) 42%, transparent),
+    0 6px 20px color-mix(in srgb, var(--price) 32%, transparent);
+}
+
 .glass-navbar {
   background: var(--navbar);
   border-color: var(--border);
