@@ -102,7 +102,7 @@ export function DashboardShell({
                 ) : null}
               </header>
             ) : isWorkspace ? null : (
-              <div className="z-10 mb-3 flex items-center justify-between sm:absolute sm:right-0 sm:top-0 sm:mb-0 lg:top-1">
+              <div className="relative z-10 mb-3 flex items-center justify-between sm:absolute sm:right-0 sm:top-0 sm:mb-0 lg:top-1">
                 <MenuButton className="sm:hidden" />
                 <ThemeToggle />
               </div>

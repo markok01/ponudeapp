@@ -64,7 +64,7 @@ export function FuseButton({
   icon = <Archive className="h-4 w-4" />,
   doneLabel = "Archived",
   undoLabel = "Undo",
-  radius = 12,
+  radius = 20,
   textColor = "#18181b",
   background = "#ffffff",
   fuseColor = "#f5a524",
@@ -241,6 +241,7 @@ export function FuseButton({
     <div
       ref={shellRef}
       data-phase={phase}
+      data-ui-glass-btn=""
       className={cn(
         "relative inline-grid shrink-0 select-none tracking-tight shadow-[0_0_0_1px_rgba(24,24,27,0.12),0_1px_2px_rgba(24,24,27,0.08)] transition-opacity",
         "h-11 text-sm [--fuse-px:1rem]",

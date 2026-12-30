@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 
-type Theme = "light" | "dark";
+export type Theme = "light" | "dark";
 
 /** Providni sloj ispred talasa: koliko prednjači, koliko se njiše i koje je boje. */
 type Layer = { lead: number; swing: number; phase: number; dark: string; light: string };
@@ -35,6 +35,20 @@ function edge(x: number, y: number, reach: number, t: number, { lead, swing, pha
   });
 }
 
+/**
+ * Menja temu odmah, u istom koraku u kom pregledač slika novu stranu. Oznaka prelaza ide u istom
+ * koraku: postavljena ranije, zbog nje bi pregledač celu stranu računao dva puta.
+ */
+export function paintTheme(theme: Theme, kind: "wave" | "glass", apply: () => void) {
+  const root = document.documentElement;
+  root.setAttribute("data-theme-wave", kind);
+  flushSync(apply);
+  // next-themes menja klasu u efektu; slika nove teme mora da je zatekne.
+  root.classList.remove("light", "dark");
+  root.classList.add(theme);
+  root.style.colorScheme = theme;
+}
+
 let running = 0;
 
 /**
@@ -60,13 +74,8 @@ export function waveTheme(from: HTMLElement, theme: Theme, apply: () => void) {
   const run = ++running;
   const crests: HTMLElement[] = [];
 
-  root.setAttribute("data-theme-wave", "");
   const transition = document.startViewTransition(() => {
-    flushSync(apply);
-    // next-themes menja klasu u efektu; slika nove teme mora da je zatekne.
-    root.classList.remove("light", "dark");
-    root.classList.add(theme);
-    root.style.colorScheme = theme;
+    paintTheme(theme, "wave", apply);
 
     LAYERS.forEach((layer, index) => {
       const crest = document.createElement("div");

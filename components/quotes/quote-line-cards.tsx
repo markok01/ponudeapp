@@ -5,7 +5,7 @@ import { AnimatePresence } from "motion/react";
 import { toast } from "sonner";
 import { DiscountPad, discountText } from "@/components/quotes/discount-pad";
 import { HoldDeleteButton } from "@/components/ui/action-buttons";
-import { InfoHint } from "@/components/ui/info-hint";
+import { Hint } from "@/components/ui/hint";
 import { TruncatedProductName } from "@/components/ui/product-name-tooltip";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import type { QuoteLineDraft } from "@/types";
@@ -108,10 +108,7 @@ export function QuoteLineCards({
     <div ref={listRef} className="qw-lines lg:hidden" data-pad={open || undefined}>
       <div className="qw-lines__head">
         <span>{t("quotes.name")}</span>
-        <span className="inline-flex items-center gap-1">
-          {t("quotes.discount")}
-          <InfoHint text={t("help.discount")} label={t("help.aria")} />
-        </span>
+        <Hint text={t("help.discount")}>{t("quotes.discount")}</Hint>
       </div>
       {lines.map(({ product, discount_percent: discount }) => {
         const current = open ? padId === product.id : activeProductId === product.id;

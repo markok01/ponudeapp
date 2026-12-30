@@ -24,7 +24,7 @@ export function CatalogMobileToolbar() {
 
   return (
     <div
-      className="flex shrink-0 flex-wrap gap-1.5 lg:hidden"
+      className="flex shrink-0 flex-wrap gap-2 lg:hidden"
       role="toolbar"
       aria-label={t("catalog.mobileColumnsToolbar")}
     >
@@ -32,7 +32,7 @@ export function CatalogMobileToolbar() {
         type="button"
         onClick={() => setCatalogMobileFocusName(!focusName)}
         aria-pressed={focusName}
-        className={cn(button, focusName ? "bg-foreground text-background" : "bg-[var(--ui-fill)]")}
+        data-ui-glass-btn="" className={cn(button, focusName ? "bg-foreground text-background" : "bg-[var(--ui-fill)]")}
       >
         <Type className="h-3.5 w-3.5" aria-hidden />
         {t("catalog.mobileFocusName")}
@@ -48,7 +48,7 @@ export function CatalogMobileToolbar() {
             disabled={covered}
             onClick={() => toggleCatalogMobileColumn(key)}
             aria-pressed={!off}
-            className={cn(button, off ? "text-muted-foreground" : "bg-[var(--ui-fill)]")}
+            data-ui-glass-btn="" className={cn(button, off ? "text-muted-foreground" : "bg-[var(--ui-fill)]")}
           >
             <Icon className="h-3.5 w-3.5" aria-hidden />
             <span className="inline-block first-letter:uppercase">{t(label)}</span>

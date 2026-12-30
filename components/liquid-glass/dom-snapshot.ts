@@ -519,14 +519,59 @@ const undo = (ctx: CanvasRenderingContext2D) => {
   face = undefined
 }
 
+/**
+ * PonudeApp, added to the original: a canvas has no `font-variant-numeric`, and its narrower figures
+ * stood beside the page's own. Figures of one width are drawn one by one, each in its cell; the
+ * cell is measured on the page, once for each font.
+ */
+const cells = new Map<string, number>()
+function figureCell(style: CSSStyleDeclaration) {
+  const key = `${style.fontStyle}|${style.fontWeight}|${style.fontSize}|${style.fontFamily}|${style.letterSpacing}`
+  let cell = cells.get(key)
+  if (cell === undefined) {
+    const span = document.createElement('span')
+    span.setAttribute('data-glass-skip', '')
+    span.textContent = '0000000000'
+    for (const name of ['fontStyle', 'fontWeight', 'fontSize', 'fontFamily', 'letterSpacing'] as const) span.style[name] = style[name]
+    span.style.cssText += ';position:fixed;left:0;top:0;visibility:hidden;white-space:pre;font-variant-numeric:tabular-nums'
+    document.body.appendChild(span)
+    cell = span.getBoundingClientRect().width / 10
+    span.remove()
+    cells.set(key, cell)
+  }
+  return cell
+}
+/** Fills `text`, whose figures may be of one width (`style`), from its left, middle or right at `x`. */
+function fillFigures(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, style: CSSStyleDeclaration, align: 'left' | 'center' | 'right' = 'left') {
+  if (!style.fontVariantNumeric.includes('tabular-nums') || !/\d/.test(text) || ctx.direction === 'rtl') {
+    ctx.textAlign = align
+    ctx.fillText(text, x, y)
+    return
+  }
+  const cell = figureCell(style)
+  const parts = text.split(/(\d)/).filter(Boolean).map((part) => {
+    const width = ctx.measureText(part).width
+    return /^\d$/.test(part) ? { part, room: cell, inset: (cell - width) / 2 } : { part, room: width, inset: 0 }
+  })
+  const whole = parts.reduce((sum, { room }) => sum + room, 0)
+  let left = align === 'right' ? x - whole : align === 'center' ? x - whole / 2 : x
+  ctx.textAlign = 'left'
+  for (const { part, room, inset } of parts) {
+    ctx.fillText(part, left + inset, y)
+    left += room
+  }
+}
+
 // PonudeApp, added to the original: what is typed in a field is no text node, so the page's picture
 // had its fields empty (the customer's name went from the heading as the page leaned in).
 const TYPED = /^(text|search|email|tel|url|number)$/
 
 /** Draws what a one-line field shows: its value, or its placeholder. */
 function drawField(ctx: CanvasRenderingContext2D, field: HTMLInputElement, style: CSSStyleDeclaration, rect: DOMRect, originX: number, originY: number) {
-  const text = field.value || field.placeholder
+  let text = field.value || field.placeholder
   if (!text || !TYPED.test(field.type)) return
+  // PonudeApp, added to the original: what is typed is shown transformed too.
+  if (style.textTransform === 'uppercase') text = text.toLocaleUpperCase(localeOf(document.documentElement.lang))
   const inset = (side: 'Left' | 'Right') => parseFloat(style[`padding${side}`]) + parseFloat(style[`border${side}Width`])
   const left = rect.left - originX + inset('Left')
   const width = rect.width - inset('Left') - inset('Right')
@@ -538,13 +583,15 @@ function drawField(ctx: CanvasRenderingContext2D, field: HTMLInputElement, style
   ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
   if ('letterSpacing' in ctx) ctx.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing
   ctx.fillStyle = field.value ? style.color : getComputedStyle(field, '::placeholder').color
-  ctx.textAlign = align
   ctx.textBaseline = 'alphabetic'
   const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = ctx.measureText('Hg')
   const x = align === 'center' ? left + width / 2 : align === 'right' ? left + width : left - field.scrollLeft
-  ctx.fillText(text, x, rect.top - originY + (rect.height - ascent - descent) / 2 + ascent)
+  fillFigures(ctx, text, x, rect.top - originY + (rect.height - ascent - descent) / 2 + ascent, style, align)
   undo(ctx)
 }
+
+/** PonudeApp, added to the original: `first-letter:uppercase` of Tailwind and the app's own `.qw-cap`. */
+const FIRST_LETTER = '[class*="first-letter:uppercase"], .qw-cap'
 
 /** Draws one text node line by line, where the page laid it out and in its own font. */
 function drawText(
@@ -570,6 +617,8 @@ function drawText(
   if (transform === 'uppercase') text = text.toLocaleUpperCase(lang)
   else if (transform === 'lowercase') text = text.toLocaleLowerCase(lang)
   else if (transform === 'capitalize') text = text.replace(/(^|\s)(\S)/g, (_, gap: string, letter: string) => gap + letter.toUpperCase())
+  // PonudeApp, added to the original: a first letter raised by `::first-letter` (asked only of what says so in its class).
+  else if (node.parentElement?.matches(FIRST_LETTER)) text = text.charAt(0).toLocaleUpperCase(lang) + text.slice(1)
   const rtl = style.direction === 'rtl'
   ctx.direction = rtl ? 'rtl' : 'ltr'
   ctx.textAlign = 'left'
@@ -603,7 +652,7 @@ function drawText(
     // block): then the line box is wider than its words, and the text starts further in.
     const lead = i === 0 && !rtl && /^\s/.test(raw) && rect.width - ctx.measureText(line).width > space * 0.5 ? space : 0
     const baseline = rect.top - originY + (rect.height - (ascent + descent)) / 2 + ascent
-    ctx.fillText(line, rect.left - originX + lead, baseline)
+    fillFigures(ctx, line, rect.left - originX + lead, baseline, style)
   })
   return lines
 }
@@ -936,7 +985,7 @@ export function textBehind(host: Element) {
   probe.width = probe.height = 1
   const r = host.getBoundingClientRect()
   const found = { pinned: [] as Element[], touched: false, loose: false, text: false, within: r }
-  drawDom(ctx, document.body, { origin: r, region: r, skip: (el) => el === host || el.hasAttribute('data-glass-skip'), found })
+  drawDom(ctx, document.body, { origin: r, region: r, skip: (el) => el === host || el.hasAttribute('data-glass-skip') || el.hasAttribute('data-page-list'), found })
   return found.text
 }
 let probe: HTMLCanvasElement | undefined

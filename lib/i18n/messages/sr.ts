@@ -35,6 +35,12 @@ export const messagesSr = {
     failed: "Neuspešno",
     cancelled: "Otkazano",
   },
+  calendar: {
+    previous: "Prethodni mesec",
+    next: "Sledeći mesec",
+    days: "{count} dana",
+    clear: "Bez roka",
+  },
   currency: {
     RSD: "Dinar (RSD)",
     EUR: "Euro (EUR)",
@@ -140,7 +146,8 @@ export const messagesSr = {
   },
   customers: {
     title: "Kupci",
-    description: "Šifarnik firmi kojima šaljete ponude",
+    count: { one: "{count} kupac", few: "{count} kupca", many: "{count} kupaca" },
+    withoutQuotes: "{count} još bez ponude",
     new: "Novi kupac",
     edit: "Uredi kupca",
     name: "Naziv",
@@ -424,7 +431,12 @@ export const messagesSr = {
     membersCanLockSaved: "Pravilo za članove je sačuvano",
     peopleCount: "Članova: {count}",
     peopleInvites: "poziva: {count}",
-    appHelp: "Jezik i brži ulaz sa računara.",
+    appHelp: "Jezik, izgled na ovom uređaju i brži ulaz sa računara.",
+    glass: "Stakleni efekat",
+    glassHelp: "Dugmad, polja za pretragu, trake, meniji, spiskovi koji iskaču i obaveštenja postaju staklo. Važi samo na ovom uređaju.",
+    glassClarity: "Providnost stakla",
+    glassSample: "Ovako izgleda staklo",
+    glassSampleRow: "Proizvod {count}",
     dataHelp: "Plan, izvoz podataka i ko je šta radio u firmi.",
   },
   catalog: {
@@ -538,11 +550,27 @@ export const messagesSr = {
     forCustomer: "za",
     customerTitle: "ime kupca",
     pickCustomer: "Izaberi kupca iz šifarnika",
+    noteShort: "Napomena",
+    until: "do {date}",
     noteInline: "Napomena koja se vidi u PDF-u",
     resizeColumn: "Prevuci za širinu kolone",
     resizePanels: "Prevuci levo ili desno",
     title: "Ponude",
-    listDescription: "Lista svih kreiranih ponuda",
+    number: "Broj",
+    time: "Vreme",
+    today: "Danas",
+    yesterday: "Juče",
+    waitingCount: {
+      one: "{count} čeka odgovor",
+      few: "{count} čekaju odgovor",
+      many: "{count} čeka odgovor",
+    },
+    expiringCount: {
+      one: "{count} ističe u narednih 7 dana",
+      few: "{count} ističu u narednih 7 dana",
+      many: "{count} ističe u narednih 7 dana",
+    },
+    noneWaiting: "Nijedna ponuda ne čeka odgovor",
     newQuote: "Nova ponuda",
     duplicate: "Duplikat",
     duplicateSuffix: "(kopija)",
@@ -668,7 +696,6 @@ export const messagesSr = {
   },
   upload: {
     title: "Upload cenovnika",
-    description: "Ubacite PDF ili Excel. Pre čuvanja vidite šta se menja.",
     dropTitle: "Prevucite cenovnik ovde",
     dropTouch: "Dodajte cenovnik",
     dropNow: "Pustite fajl",
@@ -956,7 +983,6 @@ export const messagesSr = {
     trialEnds: "Trial do",
   },
   help: {
-    aria: "Više informacija",
     quoteStatus:
       "Nacrt se može menjati. Poslata/prihvaćena/odbijena ponuda je zaključana — cene ostaju kako su bile u trenutku slanja.",
     discount:

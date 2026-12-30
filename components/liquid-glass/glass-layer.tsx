@@ -200,6 +200,8 @@ export type GlassLayerProps = {
   disabled?: boolean
   /** Swell on hover and grow when pressed (default). `false` keeps the glass still under the pointer. */
   swell?: boolean
+  /** PonudeApp, added to the original: the most the glass grows on each side, px, so neighbours never touch. */
+  most?: number
   /** With `swell={false}`: a press lights the glass as it lights a button (the engine's GLOW), this much of it (0–1), though it holds still (GlassTabBar's bar). Default 0. */
   flash?: number
   /**
@@ -559,6 +561,7 @@ export function GlassLayer({
   trigger,
   disabled = false,
   swell = true,
+  most = MAX_GROW_PX,
   flash = 0,
   pulse,
   pulseHold,
@@ -587,6 +590,10 @@ export function GlassLayer({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // The droplet mode changes without rebuilding the glass, so the change itself animates.
   const dropletRef = useRef(droplet)
+  const mostRef = useRef(most)
+  useEffect(() => {
+    mostRef.current = most
+  }, [most])
   dropletRef.current = droplet
   // The room in the picture of the page, each way (`slack`), as two numbers: an object written in place is a new one on every render.
   const roomX = Math.max(0, typeof slack === 'number' ? slack : (slack.x ?? 0))
@@ -754,7 +761,7 @@ export function GlassLayer({
       if (next) host.style.setProperty('--glass-bend', next)
       else host.style.removeProperty('--glass-bend')
     }
-    const maxScale = () => 1 + (2 * MAX_GROW_PX) / Math.max(w, 1)
+    const maxScale = () => 1 + (2 * Math.min(MAX_GROW_PX, mostRef.current)) / Math.max(w, 1)
     /** How far the glass has taken its cover over text (0–1), and where that is going (null = no picture of the page yet). */
     let cover = 0
     let covering: 0 | 1 | null = null
@@ -984,9 +991,11 @@ export function GlassLayer({
             unpaintable = cannot || (fill[3] < 0.02 && !nextBorder)
             const now = sampled ? mixRgb(color[0], color[1], colorT) : next
             const nowBorder = sampled && border ? mixRgb(border[0], border[1], colorT) : (nextBorder ?? next)
-            const changed = sampled && (now.some((v, i) => Math.abs(v - next[i]) > 0.004) || !!border !== !!nextBorder)
-            color = [now, next]
-            border = nextBorder ? [nowBorder, nextBorder] : null
+            // PonudeApp, added to the original: while the page changes its theme behind a wave, the colour is the new one at once.
+            const swept = document.documentElement.hasAttribute('data-theme-wave')
+            const changed = sampled && !swept && (now.some((v, i) => Math.abs(v - next[i]) > 0.004) || !!border !== !!nextBorder)
+            color = [swept ? next : now, next]
+            border = nextBorder ? [swept ? nextBorder : nowBorder, nextBorder] : null
             colorT = changed ? 0 : 1
             sampled = true
             if (changed) engine.wake()
@@ -1004,7 +1013,7 @@ export function GlassLayer({
         const p = clamp(press.x, -0.12, 1.15)
         const s = Math.max(0.5, scale.x)
         const k = lerp(1, Math.min(PRESS_SCALE, maxScale()), p) / s
-        const grow = (h * HOVER_GROW) / s
+        const grow = Math.min(h * HOVER_GROW, 2 * mostRef.current) / s
         const row = buds.length > 0
         const t = hasDroplet ? clamp(drop.x, 0, row ? 1.2 : 1.06) : 0
         const pull = row ? budPull * t : h * (1 + DROPLET_GAP) * t
@@ -1486,7 +1495,8 @@ export function GlassLayer({
     mo.observe(host, {
       childList: true,
       attributes: true,
-      attributeFilter: ['class', 'disabled', 'aria-pressed', 'aria-checked', 'aria-selected', 'aria-expanded', 'data-state'],
+      // PonudeApp, added to the original: `aria-current`, the chosen one in a row of buttons.
+      attributeFilter: ['class', 'disabled', 'aria-current', 'aria-pressed', 'aria-checked', 'aria-selected', 'aria-expanded', 'data-state'],
     })
     // A scroll never changes the glass: sizes and colours are not read again. When it is the page
     // that scrolls, the glass and what lies behind it go by together (`scrolled`). A box that
@@ -1498,6 +1508,8 @@ export function GlassLayer({
     // box that scrolls beside it is the engine's to take again: see `around` on GlassView.)
     const onScroll = (e: Event) => {
       const box = e.target instanceof Element ? e.target : null
+      // PonudeApp, added to the original: a list that is never behind this glass may scroll as it likes.
+      if (box && except && box.closest(except)) return
       if (!box) page.scrolled = true
       else if (box.contains(host)) page.stale = true
       else {

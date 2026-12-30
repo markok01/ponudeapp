@@ -10,9 +10,14 @@ import { QuotesList } from "@/components/quotes/quotes-list";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { StatusMark } from "@/components/ui/status-mark";
+import { QuotesSkeleton } from "@/components/ui/page-skeletons";
 import { useTranslations } from "@/lib/i18n/locale-provider";
+import { quoteDisplayStatus } from "@/lib/quote-status";
 import type { Quote } from "@/types";
+import { countForm } from "@/utils/format";
+
+/** Još toliko dana ponuda važi pa se računa da uskoro ističe. */
+const SOON_DAYS = 7;
 
 export default function QuotesPage() {
   const t = useTranslations();
@@ -49,10 +54,26 @@ export default function QuotesPage() {
     }
   }
 
+  const waiting = quotes.filter((quote) => quoteDisplayStatus(quote) === "sent");
+  const soon = new Date();
+  soon.setDate(soon.getDate() + SOON_DAYS);
+  const expiring = waiting.filter(
+    (quote) => quote.valid_until && new Date(`${quote.valid_until.slice(0, 10)}T00:00:00`) <= soon,
+  ).length;
+  const summary = waiting.length
+    ? [
+        t(`quotes.waitingCount.${countForm(waiting.length)}`, { count: waiting.length }),
+        expiring ? t(`quotes.expiringCount.${countForm(expiring)}`, { count: expiring }) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : t("quotes.noneWaiting");
+
   return (
     <DashboardShell
       title={t("quotes.title")}
-      description={t("quotes.listDescription")}
+      /* Prazan red čuva mesto dok se ne prebroji. */
+      description={loading ? "\u00a0" : quotes.length ? summary : null}
       actions={
         <Button asChild>
           <Link href="/quotes/new">
@@ -64,9 +85,7 @@ export default function QuotesPage() {
     >
       <Card className="min-w-0 p-2">
           {loading ? (
-            <div className="flex items-center justify-center py-20 text-muted-foreground">
-              <StatusMark status="running" size={20} label={t("common.loading")} />
-            </div>
+            <QuotesSkeleton />
           ) : quotes.length === 0 ? (
             <EmptyState
               icon={FileSpreadsheet}

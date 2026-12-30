@@ -1,5 +1,7 @@
 "use client";
 
+import { useTheme } from "next-themes";
+import { useGlassKit } from "@/components/glass/use-glass-kit";
 import { cn } from "@/lib/utils";
 
 /** Prekidač; dodirna površina je 44px, kao i ostala dugmad. */
@@ -16,6 +18,24 @@ export function Switch({
   disabled?: boolean;
   label: string;
 }) {
+  const kit = useGlassKit();
+  const { resolvedTheme } = useTheme();
+  if (kit) {
+    return (
+      <span className="glass-switch grid h-11 w-fit shrink-0 place-items-center">
+        <kit.GlassSwitch
+          id={id}
+          label=""
+          aria-label={label}
+          checked={checked}
+          onChange={onChange}
+          disabled={disabled}
+          color={resolvedTheme === "dark" ? "#7d8697" : "#18181b"}
+        />
+      </span>
+    );
+  }
+
   return (
     <button
       id={id}
@@ -29,7 +49,7 @@ export function Switch({
     >
       <span
         className={cn(
-          "flex h-[26px] w-11 items-center rounded-[9px] p-[3px] transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-card",
+          "flex h-[26px] w-11 items-center rounded-full p-[3px] transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-card",
           checked ? "bg-primary" : "bg-foreground/20",
         )}
       >

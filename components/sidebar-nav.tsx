@@ -17,7 +17,10 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  useEffect,
+  type MouseEvent,
 } from "react";
+import { useGlassKit } from "@/components/glass/use-glass-kit";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { SettingsIcon, type NavIconProps } from "@/components/sidebar-nav-icons";
 import { cn } from "@/lib/utils";
@@ -97,8 +100,7 @@ const DEFAULT_LABELS: SidebarNavLabels = {
   settings: "Settings",
 };
 
-const FOCUS_RING =
-  "outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--nav-ring)]";
+const FOCUS_RING = "outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--nav-ring)]";
 
 export function SidebarNav(props: SidebarNavProps) {
   return (
@@ -117,13 +119,14 @@ function RowAction({
   ...rest
 }: {
   href?: string;
-  onSelect: () => void;
+  onSelect: (event: MouseEvent<HTMLElement>) => void;
   children: ReactNode;
   className?: string;
   "aria-current"?: "page";
   "aria-expanded"?: boolean;
   "aria-controls"?: string;
   "aria-label"?: string;
+  "data-glass-option"?: "";
 }) {
   return href ? (
     <Link href={href} onClick={onSelect} data-nav-row draggable={false} {...rest}>
@@ -133,6 +136,40 @@ function RowAction({
     <button type="button" onClick={onSelect} data-nav-row {...rest}>
       {children}
     </button>
+  );
+}
+
+function NavMark() {
+  return <span aria-hidden data-glass-highlight="" className="nav-mark" />;
+}
+
+/** Okvir u kom sočivo klizi i prevlači se od reda do reda (components/liquid-glass/glass-lens.tsx). */
+function LensTrack({ on, value, children }: { on: boolean; value: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const kit = useGlassKit();
+
+  // Kad meni ne staje na ekran, prst mora da ga skroluje, pa oznaka ide samo na dodir.
+  useEffect(() => {
+    const track = ref.current;
+    const nav = track?.parentElement;
+    if (!on || !track || !nav) return;
+    const measure = () =>
+      track.toggleAttribute("data-scrolls", track.offsetHeight > nav.clientHeight);
+    const size = new ResizeObserver(measure);
+    size.observe(track);
+    size.observe(nav);
+    return () => size.disconnect();
+  }, [on]);
+
+  return (
+    <div
+      ref={ref}
+      data-glass-host={on ? "" : undefined}
+      className={on ? "nav-track relative isolate" : undefined}
+    >
+      {on && kit ? <kit.GlassLens value={value} orientation="vertical" surface="hybrid" /> : null}
+      {children}
+    </div>
   );
 }
 
@@ -227,9 +264,24 @@ function Rail({
 
   const glide = reduced ? INSTANT : GLIDE;
   const tipItem =
-    folded && tip
-      ? sections.flatMap((s) => s.items).find((item) => item.id === tip.id)
-      : undefined;
+    folded && tip ? sections.flatMap((s) => s.items).find((item) => item.id === tip.id) : undefined;
+
+  // Uz stakleni efekat oznaka je sočivo koje može da se prevuče na drugu stranicu.
+  const lens = useGlassKit() !== null;
+  /** Oznaka ide na izabrano odmah, a ne tek kad se strana učita. */
+  const [picked, setPicked] = useState<{ id: string; from: string } | null>(null);
+  const shown = lens && picked?.from === value ? picked.id : value;
+  useEffect(() => {
+    if (!picked) return;
+    const timer = window.setTimeout(() => setPicked(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [picked]);
+
+  function pick(id: string, event: MouseEvent<HTMLElement>) {
+    // Otvaranje u novoj kartici ne menja ovu stranu.
+    if (!event.metaKey && !event.ctrlKey && !event.shiftKey) setPicked({ id, from: value });
+    onNavigate?.(id);
+  }
 
   function setFolded(next: boolean) {
     setTip(null);
@@ -308,7 +360,7 @@ function Rail({
             transition: { duration: 0.25, staggerChildren: 0.05, delayChildren: 0.05 },
           },
         }}
-        className="absolute inset-0 flex flex-col overflow-hidden rounded-xl bg-[var(--nav-bg)] p-3 shadow-[var(--nav-shadow)]"
+        className="app-sidebar__panel absolute inset-0 flex flex-col overflow-hidden rounded-xl bg-[var(--nav-bg)] p-3 shadow-[var(--nav-shadow)]"
       >
         {/* Zaglavlje */}
         <motion.div variants={rise} className="relative z-10 shrink-0">
@@ -384,185 +436,198 @@ function Rail({
             onScroll={() => setTip(null)}
             className="-mx-3 mt-2 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {sections.map((section, sectionIndex) => (
-              <div key={section.id} role="group" aria-label={section.title}>
-                {section.title ? (
-                  <motion.div variants={rise} className="relative flex h-9 items-end pb-1.5">
-                    <motion.span
-                      {...label(firstOrder[sectionIndex])}
-                      className={cn(
-                        "whitespace-nowrap pl-3 font-medium text-[var(--nav-soft-4)]",
-                        touch ? "text-[12px]" : "text-[11px]",
-                      )}
-                      aria-hidden
-                    >
-                      {section.title}
-                    </motion.span>
-                    <motion.span
-                      initial={false}
-                      animate={{ scaleX: folded ? 1 : 0, opacity: folded ? 1 : 0 }}
-                      transition={reduced ? INSTANT : { duration: 0.25, ease: EASE }}
-                      className="absolute left-3 top-1/2 h-px w-4 bg-[var(--nav-dash)]"
-                      aria-hidden
-                    />
-                  </motion.div>
-                ) : null}
-                <ul className="flex flex-col gap-0.5">
-                  {section.items.map((item, itemIndex) => {
-                    const children = item.children;
-                    const childIndex = children?.findIndex((c) => c.id === value) ?? -1;
-                    const active = item.id === value || childIndex !== -1;
-                    const expanded = !folded && openGroups.includes(item.id);
-                    const order = firstOrder[sectionIndex] + itemIndex + 1;
-                    const panelId = `${uid}-${item.id}`;
-                    const Icon = item.icon;
+            <LensTrack on={lens} value={`${shown} ${openGroups.join()}`}>
+              {sections.map((section, sectionIndex) => (
+                <div key={section.id} role="group" aria-label={section.title}>
+                  {section.title ? (
+                    <motion.div variants={rise} className="relative flex h-9 items-end pb-1.5">
+                      <motion.span
+                        {...label(firstOrder[sectionIndex])}
+                        className={cn(
+                          "whitespace-nowrap pl-3 font-medium text-[var(--nav-soft-4)]",
+                          touch ? "text-[12px]" : "text-[11px]",
+                        )}
+                        aria-hidden
+                      >
+                        {section.title}
+                      </motion.span>
+                      <motion.span
+                        initial={false}
+                        animate={{ scaleX: folded ? 1 : 0, opacity: folded ? 1 : 0 }}
+                        transition={reduced ? INSTANT : { duration: 0.25, ease: EASE }}
+                        className="absolute left-3 top-1/2 h-px w-4 bg-[var(--nav-dash)]"
+                        aria-hidden
+                      />
+                    </motion.div>
+                  ) : null}
+                  <ul className="flex flex-col gap-0.5">
+                    {section.items.map((item, itemIndex) => {
+                      const children = item.children;
+                      const childIndex = children?.findIndex((c) => c.id === shown) ?? -1;
+                      const active = item.id === shown || childIndex !== -1;
+                      const expanded = !folded && openGroups.includes(item.id);
+                      const marked = lens && active && !(childIndex !== -1 && expanded);
+                      const order = firstOrder[sectionIndex] + itemIndex + 1;
+                      const panelId = `${uid}-${item.id}`;
+                      const Icon = item.icon;
 
-                    return (
-                      <motion.li key={item.id} variants={rise}>
-                        <div
-                          className={cn("relative", touch ? "h-11" : "h-10")}
-                          onPointerEnter={(event: PointerEvent<HTMLDivElement>) => {
-                            if (event.pointerType !== "touch") pointAt(item.id, event.currentTarget);
-                          }}
-                          onFocus={(event) => {
-                            if (event.target.matches(":focus-visible")) {
-                              pointAt(item.id, event.currentTarget);
-                            }
-                          }}
-                        >
-                          <AnimatePresence>
-                            {hovered === item.id && !active ? (
+                      return (
+                        <motion.li key={item.id} variants={rise}>
+                          <div
+                            className={cn("relative", touch ? "h-11" : "h-10")}
+                            onPointerEnter={(event: PointerEvent<HTMLDivElement>) => {
+                              if (event.pointerType !== "touch")
+                                pointAt(item.id, event.currentTarget);
+                            }}
+                            onFocus={(event) => {
+                              if (event.target.matches(":focus-visible")) {
+                                pointAt(item.id, event.currentTarget);
+                              }
+                            }}
+                          >
+                            <AnimatePresence>
+                              {hovered === item.id && !active && !lens ? (
+                                <motion.span
+                                  layoutId="hover"
+                                  className="absolute inset-0 bg-[var(--nav-glide)]"
+                                  style={{ borderRadius: 20 }}
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={{ opacity: 0 }}
+                                  transition={PILL}
+                                />
+                              ) : null}
+                            </AnimatePresence>
+                            {active && !lens ? (
                               <motion.span
-                                layoutId="hover"
-                                className="absolute inset-0 bg-[var(--nav-glide)]"
-                                style={{ borderRadius: 12 }}
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                exit={{ opacity: 0 }}
+                                layoutId="active"
+                                className="absolute inset-0 bg-[var(--nav-active)]"
+                                style={{ borderRadius: 20 }}
                                 transition={PILL}
                               />
                             ) : null}
-                          </AnimatePresence>
-                          {active ? (
-                            <motion.span
-                              layoutId="active"
-                              className="absolute inset-0 bg-[var(--nav-active)]"
-                              style={{ borderRadius: 12 }}
-                              transition={PILL}
-                            />
-                          ) : null}
-                          <RowAction
-                            href={children ? undefined : item.href}
-                            onSelect={() =>
-                              children ? selectGroup(item.id) : onNavigate?.(item.id)
-                            }
-                            aria-current={item.id === value ? "page" : undefined}
-                            aria-expanded={children ? expanded : undefined}
-                            aria-controls={children ? panelId : undefined}
-                            className={cn(
-                              "relative flex w-full items-center overflow-hidden rounded-xl text-left font-medium transition-colors",
-                              touch ? "h-11 text-[15px]" : "h-10 text-[13px]",
-                              active ? "text-[var(--nav-strong)]" : "text-[var(--nav-soft-1)] hover:text-[var(--nav-strong)]",
-                              FOCUS_RING,
-                            )}
-                          >
-                            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
-                              <Icon playing={hovered === item.id && !reduced} />
-                              {item.count ? (
-                                <motion.span
-                                  initial={false}
-                                  animate={{ scale: folded ? 1 : 0, opacity: folded ? 1 : 0 }}
-                                  transition={reduced ? INSTANT : PILL}
-                                  className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--nav-ink)] shadow-[0_0_0_2px_var(--nav-bg)]"
-                                  aria-hidden
-                                />
-                              ) : null}
-                            </span>
-                            <motion.span
-                              {...label(order)}
-                              className="flex min-w-0 flex-1 items-center gap-2 pl-1 pr-3"
+                            <RowAction
+                              href={children ? undefined : item.href}
+                              onSelect={(event) => {
+                                if (children) selectGroup(item.id);
+                                else if (item.href) pick(item.id, event);
+                                else onNavigate?.(item.id);
+                              }}
+                              // Odjava nije stranica: na nju oznaka ne može da se prevuče.
+                              data-glass-option={lens && (children || item.href) ? "" : undefined}
+                              aria-current={item.id === value ? "page" : undefined}
+                              aria-expanded={children ? expanded : undefined}
+                              aria-controls={children ? panelId : undefined}
+                              className={cn(
+                                "relative flex w-full items-center overflow-hidden rounded-xl text-left font-medium transition-colors",
+                                touch ? "h-11 text-[15px]" : "h-10 text-[13px]",
+                                active
+                                  ? "text-[var(--nav-strong)]"
+                                  : "text-[var(--nav-soft-1)] hover:text-[var(--nav-strong)]",
+                                FOCUS_RING,
+                              )}
                             >
-                              <span className="flex-1 truncate">{item.label}</span>
-                              {item.isNew ? (
-                                <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                                  {labels.isNew}
-                                </span>
-                              ) : null}
-                              {item.count ? (
-                                <span className="rounded-full bg-[var(--nav-chip)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--nav-text)]">
-                                  {item.count}
-                                </span>
-                              ) : null}
-                              {children ? (
-                                <motion.span
-                                  initial={false}
-                                  animate={{ rotate: expanded ? 180 : 0 }}
-                                  transition={reduced ? INSTANT : { duration: 0.3, ease: EASE }}
-                                >
-                                  <ChevronDown size={15} strokeWidth={2} aria-hidden />
-                                </motion.span>
-                              ) : null}
-                            </motion.span>
-                          </RowAction>
-                        </div>
-
-                        {children ? (
-                          <motion.div
-                            id={panelId}
-                            inert={!expanded}
-                            initial={false}
-                            animate={{ height: expanded ? "auto" : 0, opacity: expanded ? 1 : 0 }}
-                            transition={reduced ? INSTANT : { duration: 0.3, ease: EASE }}
-                            className="overflow-hidden"
-                          >
-                            <ul className="relative py-1 pl-11">
+                              {marked ? <NavMark /> : null}
+                              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+                                <Icon playing={hovered === item.id && !reduced} />
+                                {item.count ? (
+                                  <motion.span
+                                    initial={false}
+                                    animate={{ scale: folded ? 1 : 0, opacity: folded ? 1 : 0 }}
+                                    transition={reduced ? INSTANT : PILL}
+                                    className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--nav-ink)] shadow-[0_0_0_2px_var(--nav-bg)]"
+                                    aria-hidden
+                                  />
+                                ) : null}
+                              </span>
                               <motion.span
-                                initial={false}
-                                animate={{ scaleY: expanded ? 1 : 0 }}
-                                transition={reduced ? INSTANT : { duration: 0.4, ease: EASE }}
-                                className="absolute bottom-2 left-5 top-1 w-px origin-top bg-[var(--nav-dot)]"
-                                aria-hidden
-                              />
-                              {childIndex !== -1 ? (
+                                {...label(order)}
+                                className="flex min-w-0 flex-1 items-center gap-2 pl-1 pr-3"
+                              >
+                                <span className="flex-1 truncate">{item.label}</span>
+                                {item.isNew ? (
+                                  <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                    {labels.isNew}
+                                  </span>
+                                ) : null}
+                                {item.count ? (
+                                  <span className="rounded-full bg-[var(--nav-chip)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--nav-text)]">
+                                    {item.count}
+                                  </span>
+                                ) : null}
+                                {children ? (
+                                  <motion.span
+                                    initial={false}
+                                    animate={{ rotate: expanded ? 180 : 0 }}
+                                    transition={reduced ? INSTANT : { duration: 0.3, ease: EASE }}
+                                  >
+                                    <ChevronDown size={15} strokeWidth={2} aria-hidden />
+                                  </motion.span>
+                                ) : null}
+                              </motion.span>
+                            </RowAction>
+                          </div>
+
+                          {children ? (
+                            <motion.div
+                              id={panelId}
+                              inert={!expanded}
+                              initial={false}
+                              animate={{ height: expanded ? "auto" : 0, opacity: expanded ? 1 : 0 }}
+                              transition={reduced ? INSTANT : { duration: 0.3, ease: EASE }}
+                              className="overflow-hidden"
+                            >
+                              <ul className="relative py-1 pl-11">
                                 <motion.span
                                   initial={false}
-                                  animate={{ y: childIndex * childHeight }}
-                                  transition={reduced ? INSTANT : PILL}
-                                  className={cn(
-                                    "absolute left-[19px] h-4 w-[3px] rounded-full bg-[var(--nav-ink)]",
-                                    touch ? "top-[18px]" : "top-[13px]",
-                                  )}
+                                  animate={{ scaleY: expanded ? 1 : 0 }}
+                                  transition={reduced ? INSTANT : { duration: 0.4, ease: EASE }}
+                                  className="absolute bottom-2 left-5 top-1 w-px origin-top bg-[var(--nav-dot)]"
                                   aria-hidden
                                 />
-                              ) : null}
-                              {children.map((child) => (
-                                <li key={child.id} style={{ height: childHeight }}>
-                                  <RowAction
-                                    href={child.href}
-                                    onSelect={() => onNavigate?.(child.id)}
-                                    aria-current={child.id === value ? "page" : undefined}
+                                {childIndex !== -1 ? (
+                                  <motion.span
+                                    initial={false}
+                                    animate={{ y: childIndex * childHeight }}
+                                    transition={reduced ? INSTANT : PILL}
                                     className={cn(
-                                      "flex h-full w-full items-center truncate whitespace-nowrap rounded-[10px] px-2 text-left transition-colors hover:text-[var(--nav-strong)]",
-                                      touch ? "text-[15px]" : "text-[13px]",
-                                      child.id === value
-                                        ? "font-medium text-[var(--nav-strong)]"
-                                        : "text-[var(--nav-soft-2)]",
-                                      FOCUS_RING,
+                                      "absolute left-[19px] h-4 w-[3px] rounded-full bg-[var(--nav-ink)]",
+                                      touch ? "top-[18px]" : "top-[13px]",
                                     )}
-                                  >
-                                    {child.label}
-                                  </RowAction>
-                                </li>
-                              ))}
-                            </ul>
-                          </motion.div>
-                        ) : null}
-                      </motion.li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
+                                    aria-hidden
+                                  />
+                                ) : null}
+                                {children.map((child) => (
+                                  <li key={child.id} style={{ height: childHeight }}>
+                                    <RowAction
+                                      href={child.href}
+                                      onSelect={(event) => pick(child.id, event)}
+                                      data-glass-option={lens && expanded ? "" : undefined}
+                                      aria-current={child.id === value ? "page" : undefined}
+                                      className={cn(
+                                        "relative flex h-full w-full items-center truncate whitespace-nowrap rounded-xl px-2 text-left transition-colors hover:text-[var(--nav-strong)]",
+                                        touch ? "text-[15px]" : "text-[13px]",
+                                        child.id === shown
+                                          ? "font-medium text-[var(--nav-strong)]"
+                                          : "text-[var(--nav-soft-2)]",
+                                        FOCUS_RING,
+                                      )}
+                                    >
+                                      {lens && expanded && child.id === shown ? <NavMark /> : null}
+                                      <span className="relative truncate">{child.label}</span>
+                                    </RowAction>
+                                  </li>
+                                ))}
+                              </ul>
+                            </motion.div>
+                          ) : null}
+                        </motion.li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </LensTrack>
           </motion.nav>
         </LayoutGroup>
 
@@ -581,17 +646,22 @@ function Rail({
               className="flex h-10 min-w-0 flex-1 items-center gap-1 pl-1"
             >
               <span className="min-w-0 flex-1 leading-tight">
-                <span className={cn(
+                <span
+                  className={cn(
                     "block truncate font-medium text-[var(--nav-strong)]",
                     touch ? "text-[14px]" : "text-[13px]",
-                  )}>
+                  )}
+                >
                   {account.name}
                 </span>
                 {account.email ? (
-                  <span className={cn(
+                  <span
+                    className={cn(
                       "block truncate text-[var(--nav-soft-3)]",
                       touch ? "text-[12px]" : "text-[11px]",
-                    )} title={account.email}>
+                    )}
+                    title={account.email}
+                  >
                     {account.email}
                   </span>
                 ) : null}
@@ -629,7 +699,7 @@ function Rail({
             transition={reduced ? INSTANT : { type: "spring", stiffness: 520, damping: 34 }}
             className="pointer-events-none absolute left-full top-0 z-10 ml-2.5"
           >
-            <div className="-translate-y-1/2 whitespace-nowrap rounded-[10px] bg-[var(--nav-ink)] px-3 py-2 shadow-[0_8px_20px_-8px_rgba(20,23,31,0.5)]">
+            <div className="-translate-y-1/2 whitespace-nowrap rounded-xl bg-[var(--nav-ink)] px-3 py-2 shadow-[0_8px_20px_-8px_rgba(20,23,31,0.5)]">
               <p className="text-[12px] font-medium text-[var(--nav-ink-fg)]">{tipItem.label}</p>
               {tipItem.note ? (
                 <p className="mt-0.5 text-[11px] text-[var(--nav-ink-soft)]">{tipItem.note}</p>

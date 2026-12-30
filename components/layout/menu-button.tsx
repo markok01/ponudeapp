@@ -16,6 +16,7 @@ export function MenuButton({ className }: { className?: string }) {
       onClick={openDrawer}
       aria-expanded={drawerOpen}
       aria-label={t("nav.openMenu")}
+      data-ui-glass-btn=""
       className={cn(
         "app-menu-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,

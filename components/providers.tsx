@@ -1,6 +1,8 @@
 "use client";
 
 import { IconMotion } from "@/components/icon-motion";
+import { GlassEffect } from "@/components/glass/glass-effect";
+import { PageBlind } from "@/components/page-blind";
 import { SessionGuard } from "@/components/auth/session-guard";
 import { OnboardingGuard } from "@/components/auth/onboarding-guard";
 import { AppToaster } from "@/components/ui/app-toaster";
@@ -17,6 +19,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <LocaleProvider>
         <CatalogThemeProvider>
           <IconMotion />
+          <PageBlind />
+          <GlassEffect />
           <InstallPromptCapture />
           <SessionGuard />
           <OnboardingGuard />

@@ -39,6 +39,11 @@ const DialogContent = React.forwardRef<
         className,
       )}
       {...props}
+      onEscapeKeyDown={(event) => {
+        // Escape prvo zatvara stakleni spisak otvoren u prozoru, a tek sledeći prozor.
+        if (document.querySelector("[data-unfold-list]:popover-open")) event.preventDefault();
+        else props.onEscapeKeyDown?.(event);
+      }}
     >
       {children}
       <DialogPrimitive.Close className="absolute right-2.5 top-2.5 flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

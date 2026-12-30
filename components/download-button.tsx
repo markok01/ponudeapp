@@ -229,6 +229,7 @@ export function DownloadButton({
       ref={rootRef}
       type={type}
       data-phase={phase}
+      data-ui-glass-btn=""
       disabled={disabled}
       aria-label={text || label}
       title={title}

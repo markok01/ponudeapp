@@ -137,6 +137,7 @@ export const CatalogList = memo(function CatalogList({
         />
       ) : null}
       <div
+        data-page-list=""
         className="qw-scroll"
         role="table"
         aria-label={t("quotes.catalogTitle")}

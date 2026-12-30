@@ -46,3 +46,35 @@ export function formatFileSize(bytes: number): string {
   const [value, unit] = bytes < 1_000_000 ? [bytes / 1000, "KB"] : [bytes / 1_000_000, "MB"];
   return `${value.toLocaleString("sr-RS", { maximumFractionDigits: value < 10 ? 1 : 0 })} ${unit}`;
 }
+
+export function formatTime(value: string | Date): string {
+  return new Intl.DateTimeFormat("sr-RS", { timeStyle: "short" }).format(new Date(value));
+}
+
+/** „Danas“, „Juče“ ili „Ponedeljak, 28. decembar“; godina samo kad nije tekuća. */
+export function dayHeading(
+  day: Date,
+  locale: "sr" | "en",
+  words: { today: string; yesterday: string },
+): string {
+  const now = new Date();
+  if (day.toDateString() === now.toDateString()) return words.today;
+  const before = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (day.toDateString() === before.toDateString()) return words.yesterday;
+  const text = new Intl.DateTimeFormat(locale === "sr" ? "sr-Latn-RS" : "en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(day.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  }).format(day);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Oblik reči uz broj: 1 kupac, 2 kupca, 5 kupaca; na engleskom samo jednina i množina. */
+export function countForm(count: number): "one" | "few" | "many" {
+  const ten = count % 10;
+  const hundred = count % 100;
+  if (ten === 1 && hundred !== 11) return "one";
+  if (ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14)) return "few";
+  return "many";
+}

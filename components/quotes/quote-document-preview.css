@@ -5,7 +5,7 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--ui-fill) 75%, var(--border));
   padding: 12px;
   outline: none;
@@ -110,7 +110,7 @@
   cursor: pointer;
   align-items: center;
   gap: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 4px 8px 4px 12px;
   transition: background-color 0.15s ease;
 }

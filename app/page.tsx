@@ -58,7 +58,7 @@ export default function MarketingPage() {
       <section>
         <div className="mx-auto grid w-full max-w-5xl gap-3 px-3 pb-4 sm:grid-cols-3 sm:px-6">
           {benefits.map(({ icon: Icon, title, body }) => (
-            <Card key={title} className="p-5">
+            <Card key={title} className="ui-card--grow p-5">
               <div className="mb-4 inline-flex rounded-xl bg-muted p-3">
                 <Icon className="h-5 w-5" strokeWidth={1.75} />
               </div>

@@ -7,9 +7,10 @@
 
 .qw-frame {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card);
   padding: 11px;
+  box-shadow: var(--shadow-card);
 }
 
 @media (min-width: 1024px) {
@@ -18,14 +19,21 @@
     border-radius: 0;
     background: none;
     padding: 0;
+    box-shadow: none;
   }
 
   .qw-split__panel {
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--card);
     padding: 11px;
-    box-shadow: 0 1px 2px rgba(20, 23, 31, 0.04), 0 10px 28px -14px rgba(20, 23, 31, 0.18);
+    box-shadow: var(--shadow-card);
+    transition: box-shadow var(--card-ease);
+  }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .qw-split__panel:hover {
+    box-shadow: var(--shadow-card-hover);
   }
 }
 
@@ -42,41 +50,13 @@ body.quote-panel-drag-active * {
 
 /* ─── Mali delovi ─── */
 
-.qw-chip {
-  display: inline-flex;
-  height: 44px;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
-  padding: 0 12px;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: border-color 0.15s ease;
-}
-.qw-chip label {
-  font-weight: 400;
-}
-.qw-chip:focus-within {
-  border-color: var(--foreground);
-}
-.qw-chip__icon {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: var(--muted-foreground);
-  stroke-width: 1.6;
-}
-
 .qw-pill {
   height: 44px;
   width: auto;
   align-items: center;
   gap: 6px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--ui-fill) 65%, transparent);
   padding: 0 14px;
   color: var(--muted-foreground);
@@ -96,7 +76,6 @@ body.quote-panel-drag-active * {
 }
 
 /* Dugme sa samom ikonom; tačka kaže da je nešto upisano ili izabrano. */
-.qw-chip--icon,
 .qw-pill--icon {
   position: relative;
   display: inline-flex;
@@ -105,7 +84,6 @@ body.quote-panel-drag-active * {
   justify-content: center;
   padding: 0 !important;
 }
-.qw-chip--icon[data-set]::after,
 .qw-pill--icon[data-set]::after {
   content: "";
   position: absolute;
@@ -118,54 +96,90 @@ body.quote-panel-drag-active * {
   box-shadow: 0 0 0 2px var(--card);
 }
 
-/* iPhone prazan datum crta kao prazno polje: na telefonu umesto njega piše natpis,
-   a dodir bilo gde na polju otvara kalendar. */
+/* ─── Rok, valuta i napomena ─── */
+
+.qw-terms {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 8px;
+}
+/* Na telefonu dugmad dele ceo red, a panel ide od ivice do ivice tog reda. */
+.qw-term {
+  position: static;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.qw-term__btn {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  padding: 0 8px;
+}
+.qw-term__btn[data-set] {
+  color: var(--foreground);
+}
+.qw-term__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Duga napomena ne sme da istisne rok i valutu. */
 @media (max-width: 639.98px) {
-  .qw-chip--date {
-    position: relative;
+  .qw-term:nth-child(2) {
+    flex: none;
   }
-  .qw-chip--date:not([data-empty]) .qw-chip__icon {
+  .qw-term:nth-child(3) .qw-term__text {
+    max-width: 4.75rem;
+  }
+}
+@media (min-width: 1024px) {
+  .qw-quote {
+    container: quote / inline-size;
+    /* Zaseban sloj zbog merenja širine: panel mora preko ručice između kolona. */
+    position: relative;
+    z-index: 20;
+  }
+  .qw-terms {
+    flex: none;
+  }
+  .qw-term {
+    position: relative;
+    flex: none;
+  }
+  .qw-term__btn {
+    padding: 0 14px;
+  }
+  .qw-term__text {
+    max-width: 9.5rem;
+  }
+}
+/* Uzak panel: ostaje sama ikonica, a tačka kaže da je nešto upisano. */
+@container quote (max-width: 640px) {
+  .qw-term__btn:not([data-always]) {
+    position: relative;
+    width: 44px;
+    padding: 0;
+  }
+  .qw-term__btn:not([data-always]) .qw-term__text {
     display: none;
   }
-  .qw-chip--date:not([data-empty]) input {
-    width: 100px;
-  }
-  .qw-chip--date input::-webkit-date-and-time-value {
-    text-align: left;
-  }
-  .qw-chip--date[data-empty] input {
+  .qw-term__btn[data-set]::after {
+    content: "";
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-  }
-  .qw-chip--date input::-webkit-calendar-picker-indicator {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-  }
-  .qw-chip--date[data-empty]:focus-within {
-    border-color: var(--foreground);
-  }
-  .qw-chip--date .info-hint {
-    z-index: 1;
+    top: 9px;
+    right: 9px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--foreground);
+    box-shadow: 0 0 0 2px var(--card);
   }
 }
 
 /* Opšta pravila za telefon dižu polja na 44px i 16px; ovde visinu drži okvir,
    a 16px ostaje samo na poljima u koja se kuca (inače iOS zumira). */
 @media (max-width: 767px) {
-  .qw-chip {
-    gap: 6px;
-    padding: 0 10px;
-  }
-  .qw-chip :is(input, button) {
-    min-height: 0 !important;
-  }
-  .qw-chip button[role="combobox"],
   .qw-pill[role="combobox"] {
     font-size: 13px !important;
   }
@@ -192,7 +206,7 @@ body.quote-panel-drag-active * {
   grid-template-columns: var(--qw-cols);
   align-items: center;
   column-gap: 10px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 0 12px;
 }
 .qw-row[data-glide-row] {
@@ -341,8 +355,8 @@ body.quote-panel-drag-active * {
 .qw-line {
   display: flex;
   align-items: center;
-  gap: 4px;
-  border-radius: 12px;
+  gap: 8px;
+  border-radius: var(--radius);
   padding: 8px 0 8px 12px;
   transition: background-color 0.2s ease;
 }
@@ -353,7 +367,7 @@ body.quote-panel-drag-active * {
   width: 72px;
   height: 44px;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card);
   padding: 0 4px;
   box-shadow: inset 0 0 0 1px var(--border);
@@ -396,7 +410,7 @@ body.quote-panel-drag-active * {
   margin: 0 auto;
   border: 1px solid var(--border);
   border-bottom: 0;
-  border-radius: 12px 12px 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   background: var(--card);
   padding: 0 12px max(12px, env(safe-area-inset-bottom));
   box-shadow: 0 -1px 2px rgba(20, 23, 31, 0.04), 0 -18px 44px -16px rgba(20, 23, 31, 0.3);
@@ -473,11 +487,11 @@ body.quote-panel-drag-active * {
 .dp-quick,
 .dp-keys {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .dp-quick {
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .dp-keys {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -489,7 +503,7 @@ body.quote-panel-drag-active * {
   min-width: 0;
   height: 44px;
   place-items: center;
-  border-radius: 12px;
+  border-radius: var(--radius);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 0.25s ease, color 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);

@@ -1,6 +1,7 @@
 "use client";
 
 import { DesktopAppRow } from "@/components/settings/desktop-app-row";
+import { GlassRows } from "@/components/settings/glass-rows";
 import { SectionHead, SettingRow } from "@/components/settings/settings-ui";
 import {
   Select,
@@ -38,6 +39,7 @@ export function AppSection() {
           </SelectContent>
         </Select>
       </SettingRow>
+      <GlassRows />
       <DesktopAppRow />
     </div>
   );

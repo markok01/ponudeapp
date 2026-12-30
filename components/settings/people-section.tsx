@@ -9,7 +9,7 @@ import { SectionHead, SettingRow } from "@/components/settings/settings-ui";
 import type { Team, TeamLogin, TeamSession, TeamUser } from "@/components/settings/use-team";
 import { HoldDeleteButton, SendButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
-import { InfoHint } from "@/components/ui/info-hint";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RowGlide } from "@/components/ui/row-glide";
@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { PeopleSkeleton } from "@/components/ui/page-skeletons";
 import { StatusMark } from "@/components/ui/status-mark";
 import { Switch } from "@/components/ui/switch";
 import { persistAppSettings } from "@/lib/app-settings";
@@ -172,10 +173,9 @@ export function PeopleSection({
     <div>
       <SectionHead
         title={
-          <>
+          <Hint side="bottom" text={t("settings.usersHelp")}>
             {t("settings.usersTitle")}
-            <InfoHint side="bottom" text={t("settings.usersHelp")} label={t("help.aria")} />
-          </>
+          </Hint>
         }
         text={t("settings.peopleHelp")}
         action={
@@ -250,9 +250,7 @@ export function PeopleSection({
       <p className="mt-2 text-[13px] text-muted-foreground">{t("settings.inviteHelp")}</p>
 
       {loading ? (
-        <div className="flex justify-center py-12 text-muted-foreground">
-          <StatusMark status="running" size={20} />
-        </div>
+        <PeopleSkeleton count={3} className="-mx-3 my-4" />
       ) : (
         <RowGlide className="-mx-3 my-4" resetKey={users}>
           {users.map((user) => {

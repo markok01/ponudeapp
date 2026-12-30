@@ -6,7 +6,7 @@ import { useQuoteWorkspaceLayout } from "@/components/quotes/quote-workspace-lay
 import { ResizableColumnHead } from "@/components/quotes/resizable-column-head";
 import { RowGlide } from "@/components/ui/row-glide";
 import { HoldDeleteButton } from "@/components/ui/action-buttons";
-import { InfoHint } from "@/components/ui/info-hint";
+import { Hint } from "@/components/ui/hint";
 import { TruncatedProductName } from "@/components/ui/product-name-tooltip";
 import { useContainerWidth } from "@/hooks/use-container-width";
 import { useTranslations } from "@/lib/i18n/locale-provider";
@@ -101,6 +101,7 @@ export function QuoteLinesTable({
       ref={ref}
       role="table"
       aria-label={t("quotes.linesTitle")}
+      data-page-list=""
       className="qw-scroll"
       style={{ "--qw-cols": columns, fontSize: fontPx } as React.CSSProperties}
     >
@@ -114,8 +115,9 @@ export function QuoteLinesTable({
             align="right"
             onResize={widenNext(showIncVat ? "incVat" : "discount")}
           >
-            <InfoHint side="bottom" text={t("help.pdv")} label={t("help.aria")} />
-            {t("quotes.exVat")}
+            <Hint side="bottom" text={t("help.pdv")}>
+              {t("quotes.exVat")}
+            </Hint>
           </ResizableColumnHead>
           {showIncVat ? (
             <ResizableColumnHead align="right" onResize={widenNext("discount")}>
@@ -123,8 +125,9 @@ export function QuoteLinesTable({
             </ResizableColumnHead>
           ) : null}
           <ResizableColumnHead align="center" onResize={widenNext("total")}>
-            {t("quotes.discount")}
-            <InfoHint side="bottom" text={t("help.discount")} label={t("help.aria")} />
+            <Hint side="bottom" text={t("help.discount")}>
+              {t("quotes.discount")}
+            </Hint>
           </ResizableColumnHead>
           <ResizableColumnHead align="right">{t("common.total")}</ResizableColumnHead>
         </div>

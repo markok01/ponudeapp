@@ -17,6 +17,7 @@ import {
 import { QuoteWorkspaceSplit } from "@/components/quotes/quote-workspace-split";
 import { prepareSavedQuote } from "@/lib/saved-quote";
 import type { QuoteWorkspaceMobileTab } from "@/components/quotes/quote-workspace-mobile-tabs";
+import { QuoteTerms } from "@/components/quotes/quote-terms";
 import { QuoteWorkspaceMeta } from "@/components/quotes/quote-workspace-meta";
 import { RowHeightHandle } from "@/components/quotes/row-height-handle";
 import { FinishQuoteButton } from "@/components/quotes/finish-quote-button";
@@ -29,7 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { StatusMark } from "@/components/ui/status-mark";
+import { ProductsSkeleton } from "@/components/ui/page-skeletons";
 import {
   clearQuoteDraft,
   dropAbandonedDraft,
@@ -745,12 +746,6 @@ function QuoteBuilderWorkspace({
         customerId={customerId}
         setCustomerId={setCustomerId}
         customers={customers}
-        validUntil={validUntil}
-        setValidUntil={setValidUntil}
-        currency={currency}
-        setCurrency={setCurrency}
-        note={note}
-        setNote={setNote}
       />
 
       {invalidDiscount ? (
@@ -778,7 +773,7 @@ function QuoteBuilderWorkspace({
                 <RowHeightHandle />
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               <SearchInput
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -799,7 +794,7 @@ function QuoteBuilderWorkspace({
             {isCompactCatalog ? (
               <>
                 <div
-                  className={cn("flex shrink-0 items-center gap-1.5", !toolsOpen && "max-sm:hidden")}
+                  className={cn("flex shrink-0 items-center gap-2", !toolsOpen && "max-sm:hidden")}
                 >
                   {brandSelect}
                   <button
@@ -823,9 +818,7 @@ function QuoteBuilderWorkspace({
               </>
             ) : null}
             {loading && !allProducts.length ? (
-              <div className="flex flex-1 items-center justify-center text-muted-foreground">
-                <StatusMark status="running" size={24} />
-              </div>
+              <ProductsSkeleton count={16} className="min-h-0 flex-1 overflow-hidden" />
             ) : allProducts.length === 0 ? (
               <WorkspaceEmpty title={t("common.noResults")} text={t("quotes.catalogEmpty")} />
             ) : (
@@ -841,20 +834,32 @@ function QuoteBuilderWorkspace({
           </div>
         }
         quote={
-          <div className="flex min-h-0 flex-1 flex-col gap-2">
-            <div className="hidden min-h-11 shrink-0 items-center gap-2 pl-3 lg:flex">
-              <h2 className="text-[15px] font-semibold tracking-tight">{t("quotes.linesTitle")}</h2>
+          <div className="qw-quote flex min-h-0 flex-1 flex-col gap-2">
+            <div className="qw-meta-fields relative flex min-h-11 shrink-0 items-center gap-2 lg:pl-3">
+              <h2 className="truncate text-[15px] font-semibold tracking-tight max-lg:hidden">
+                {t("quotes.linesTitle")}
+              </h2>
               {lines.length ? (
-                <span className="text-[11px] tabular-nums text-muted-foreground">{lines.length}</span>
+                <span className="text-[11px] tabular-nums text-muted-foreground max-lg:hidden">
+                  {lines.length}
+                </span>
               ) : null}
-              <div className="ml-auto">
+              <div className="flex min-w-0 items-center gap-2 max-lg:w-full lg:ml-auto">
+                <QuoteTerms
+                  validUntil={validUntil}
+                  setValidUntil={setValidUntil}
+                  currency={currency}
+                  setCurrency={setCurrency}
+                  note={note}
+                  setNote={setNote}
+                />
                 <RowHeightHandle />
               </div>
             </div>
             {lines.length === 0 ? (
               <WorkspaceEmpty title={t("quotes.emptyQuote")} text={t("quotes.emptyQuoteHint")} />
             ) : isCompactCatalog ? (
-              <div className="qw-scroll">
+              <div data-page-list="" className="qw-scroll">
                 <QuoteLineCards
                   lines={lines}
                   currency={currency}

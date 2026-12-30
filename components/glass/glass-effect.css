@@ -1,0 +1,324 @@
+/* Stakleni efekat (Podešavanja, Aplikacija). Važi samo dok je upaljen; ovo je i izgled
+   pre prve slike stakla i u pregledaču koji ga ne crta. */
+[data-ui-glass],
+.app-toast {
+  --glass-tint: var(--card);
+}
+.app-toast.app-toast {
+  --glass-tint: #18181b;
+}
+.dark .app-toast.app-toast {
+  --glass-tint: #262a33;
+}
+
+:root[data-ui-glass-on] {
+  --glass-now: var(--glass-cover);
+}
+:root.dark[data-ui-glass-on],
+:root[data-ui-glass-on] .app-toast {
+  --glass-now: var(--glass-cover-dark);
+}
+:root[data-ui-glass-on] [data-ui-glass],
+:root[data-ui-glass-on] .app-toast.app-toast[data-sonner-toast] {
+  background: color-mix(in srgb, var(--glass-tint) var(--glass-now), transparent);
+  -webkit-backdrop-filter: blur(9px) saturate(1.5);
+  backdrop-filter: blur(9px) saturate(1.5);
+}
+
+/* Staklo skida senku sa polja; ovo je vraća. */
+:root[data-ui-glass-on] [data-ui-glass][data-glass-ready][data-glass-ready] {
+  box-shadow: var(--shadow-pop) !important;
+}
+:root[data-ui-glass-on] .app-toast[data-glass-ready][data-glass-ready] {
+  box-shadow: 0 16px 36px -14px rgba(20, 23, 31, 0.5) !important;
+}
+
+/* Meni klizi za prstom, pa ga muti sam pregledač: glatko je i na telefonu.
+   Pun je sitnih slova, pa je uvek nešto manje providan od ostalog stakla. */
+:root[data-ui-glass-on] .app-sidebar:is(:not(.app-nav-drawer), [data-open="true"]) .app-sidebar__panel {
+  background: color-mix(in srgb, var(--nav-bg) calc(var(--glass-now) * 0.65 + 35%), transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(1.6);
+  backdrop-filter: blur(26px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.7), var(--nav-shadow);
+}
+:root.dark[data-ui-glass-on] .app-sidebar:is(:not(.app-nav-drawer), [data-open="true"]) .app-sidebar__panel {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--nav-shadow);
+}
+
+/* Crna (u tamnoj temi bela) dugmad propuste malo podloge; natpis ostaje čitak i na najprovidnijem. */
+:root[data-ui-glass-on] {
+  --glass-ink: color-mix(in srgb, var(--primary) calc(var(--glass-now) * 0.5 + 50%), transparent);
+}
+:root[data-ui-glass-on] :is([data-ui-glass-btn]:is(.bg-primary, .bg-zinc-900, .set-nav__item[aria-current]), .qd-send, .dp-key--next) {
+  background: var(--glass-ink);
+}
+:root[data-ui-glass-on] .start-button {
+  background: var(--glass-ink);
+}
+
+/* Primer u podešavanjima: slova i boje ispod stakla. */
+/* Platno klizača i prekidača je šire od njih, zbog sočiva koje se pod prstom poveća. */
+:is(.glass-level, .glass-switch) canvas {
+  max-width: none;
+}
+.glass-sample {
+  position: relative;
+  overflow: hidden;
+  height: 132px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.glass-sample__row {
+  display: flex;
+  height: 33px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 0 14px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.glass-sample__glass {
+  position: absolute;
+  inset: 38px 24px auto;
+  display: grid;
+  height: 56px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Staklo malo potamni siva dugmad, pa i sivi natpis na njima mora da bude tamniji. */
+:root[data-ui-glass-on] :is(.qw-pill, .qd-pill)[data-glass-ready] {
+  color: var(--foreground);
+}
+
+/* Red dugmadi u podešavanjima se skroluje, pa bi odsekao senku stakla. Mesto za nju ne pomera ništa,
+   a dole staje celo platno stakla: inače bi red mogao da se pomeri i uspravno. */
+@media (max-width: 1279.98px) {
+  :root[data-ui-glass-on] .set-nav {
+    overflow-y: hidden;
+    margin-block: -14px -46px;
+    padding-block: 16px 48px;
+    pointer-events: none;
+  }
+  :root[data-ui-glass-on] .set-nav__item {
+    pointer-events: auto;
+  }
+}
+
+/* Panel i spisak koji se izliju iz dugmeta. */
+.glass-unfold {
+  border-radius: var(--radius);
+  color: var(--foreground);
+}
+.glass-switch button::after {
+  position: absolute;
+  inset: -8px -4px;
+  content: "";
+}
+
+/* Tabovi sa sočivom: klizeću oznaku menja mirna oznaka u samom tabu. */
+[data-glass-host]:has(> * > .glass-tab-mark) > :is(.glass-tab-slide, .set-nav__mark) {
+  display: none;
+}
+.glass-tab-mark {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+}
+[data-glass-moving] .glass-tab-mark {
+  opacity: 0;
+}
+.glass-tab:has(> .glass-tab-mark) {
+  background: transparent;
+}
+.up-tab__mark {
+  border-radius: var(--radius);
+  background: var(--ui-fill);
+}
+.up-tab[aria-pressed="true"]:has(> .glass-tab-mark) {
+  background: transparent;
+}
+.up-tab {
+  position: relative;
+}
+.up-tab::before,
+.set-nav__label,
+.set-nav__note {
+  position: relative;
+  z-index: 20;
+}
+
+/* Boja iza menija na računaru; gubi se ka sadržaju. */
+.menu-silk {
+  position: absolute;
+  z-index: -1;
+  top: -12px;
+  bottom: -12px;
+  left: -12px;
+  width: calc(100% + 40px);
+  height: calc(100% + 24px);
+  max-width: none;
+  pointer-events: none;
+  opacity: 0.62;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent);
+}
+.dark .menu-silk {
+  opacity: 0.85;
+}
+:root[data-ui-glass-on] :is(.app-sidebar__panel, .set-rail__panel)[data-glass-ready][data-glass-ready] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 10px 30px -12px rgba(20, 23, 31, 0.28) !important;
+}
+/* Natpisi u meniju tamniji (u tamnoj temi svetliji), da se čitaju preko boja. */
+:root[data-ui-glass-on] :is(.app-sidebar__panel, .set-rail__panel) {
+  --nav-soft-1: var(--nav-text);
+  --nav-soft-2: var(--nav-text);
+  --nav-soft-3: var(--nav-text);
+  --nav-soft-4: var(--nav-text);
+  --nav-hover: color-mix(in srgb, var(--nav-bg) 45%, transparent);
+  --nav-glide: color-mix(in srgb, var(--nav-bg) 45%, transparent);
+  --nav-active: color-mix(in srgb, var(--nav-bg) 72%, transparent);
+}
+:root.dark[data-ui-glass-on] :is(.app-sidebar__panel, .set-rail__panel) {
+  --nav-hover: rgba(255, 255, 255, 0.07);
+  --nav-glide: rgba(255, 255, 255, 0.07);
+  --nav-active: rgba(255, 255, 255, 0.14);
+}
+
+/* Polja za pretragu: staklo skida senku, a uz nju i okvir polja u kom se kuca. */
+:root[data-ui-glass-on] .ui-search[data-glass-ready][data-glass-ready]:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--foreground) !important;
+}
+:root[data-ui-glass-on] [data-ui-glass-field][data-glass-ready][data-glass-ready] {
+  box-shadow: var(--shadow-card) !important;
+}
+
+/* Oznaka izabrane stranice: u miru staklena pločica, a na dodir je menja sočivo. */
+.nav-mark {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+  background: var(--nav-active);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -7px 10px -8px rgba(40, 60, 120, 0.3),
+    0 5px 12px -6px rgba(20, 23, 31, 0.3);
+}
+.dark .nav-mark {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -7px 10px -8px rgba(255, 255, 255, 0.2),
+    0 5px 12px -6px rgba(0, 0, 0, 0.6);
+}
+[data-glass-moving] .nav-mark {
+  opacity: 0;
+}
+/* Prst uspravno vuče oznaku, a u stranu ceo meni; oba prati kod, ne pregledač. */
+.nav-track {
+  touch-action: none !important;
+}
+.nav-track[data-scrolls] {
+  touch-action: pan-y pinch-zoom !important;
+}
+
+/* Spisak u podešavanjima je uz staklo zaseban meni pored strane, isti kao glavni. */
+@media (min-width: 1280px) {
+  :root[data-ui-glass-on] .set-frame {
+    gap: 12px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none !important;
+  }
+  :root[data-ui-glass-on] .set-main {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+  }
+  :root[data-ui-glass-on] .set-rail {
+    position: relative;
+    align-self: flex-start;
+    isolation: isolate;
+  }
+  /* Boja je samo iza ovog menija; bez toga bi oko njega ostao četvrtast trag. */
+  .set-rail .menu-silk {
+    inset: 1px;
+    width: calc(100% - 2px);
+    height: calc(100% - 2px);
+    border-radius: var(--radius);
+    mask-image: none;
+  }
+  :root[data-ui-glass-on] .set-rail__panel {
+    position: relative;
+    height: auto;
+    border-radius: var(--radius);
+    background: var(--nav-bg);
+    padding: 12px;
+    box-shadow: var(--nav-shadow);
+  }
+  :root[data-ui-glass-on] .set-rail .set-nav {
+    width: 208px;
+    height: auto;
+    isolation: isolate;
+    border: 0;
+    padding: 0;
+  }
+  :root[data-ui-glass-on] .set-rail .set-nav__mark {
+    inset: 0 0 auto;
+  }
+  :root[data-ui-glass-on] .set-rail .set-nav__note {
+    color: var(--nav-text);
+  }
+}
+
+/* Zaglavlje cenovnika je neprovidno i seklo bi senku stakla iznad sebe u oštar ćošak. */
+:root[data-ui-glass-on] :is(.ui-search, .pb-bar) {
+  position: relative;
+  z-index: 11;
+}
+
+/* Krevet kod prekidača teme od stakla. */
+:root[data-ui-glass-on] .theme-toggle {
+  --bed: rgba(122, 146, 205, 0.34);
+  --pillow: rgba(255, 255, 255, 0.72);
+  --blanket: rgba(96, 126, 214, 0.42);
+}
+:root.dark[data-ui-glass-on] .theme-toggle {
+  --bed: rgba(140, 165, 235, 0.4);
+  --pillow: rgba(226, 233, 255, 0.5);
+  --blanket: rgba(122, 152, 245, 0.78);
+}
+:root[data-ui-glass-on] .theme-toggle-board {
+  height: 26px;
+  border-radius: 8px 8px 4px 4px;
+  clip-path: none;
+}
+/* Nogare; kod običnog kreveta su isečene iz daske, a staklo ne sme da se seče. */
+:root[data-ui-glass-on] .theme-toggle-bed::before,
+:root[data-ui-glass-on] .theme-toggle-bed::after {
+  position: absolute;
+  top: 35px;
+  left: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 0 0 2px 2px;
+  background: var(--bed);
+  content: "";
+}
+:root[data-ui-glass-on] .theme-toggle-bed::after {
+  left: 28px;
+}
+:root[data-ui-glass-on] .theme-toggle-blanket {
+  border-radius: 5px;
+  background: var(--blanket);
+}

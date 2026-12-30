@@ -10,6 +10,8 @@ import { errorText, sharedGet } from "@/lib/client-api";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { HoldDeleteButton } from "@/components/ui/action-buttons";
 import { StartButton } from "@/components/start-button";
+import { AttentionSkeleton } from "@/components/ui/page-skeletons";
+import { EtherWaves } from "@/components/ui/ether-waves";
 import { StatusMark } from "@/components/ui/status-mark";
 import { useLocale, useTranslations } from "@/lib/i18n/locale-provider";
 import type { Locale } from "@/lib/i18n/types";
@@ -320,93 +322,96 @@ export default function AppHomePage() {
 
   return (
     <DashboardShell>
-      <div className="mx-auto w-full max-w-[620px] pb-4 sm:pt-12">
-        <h1 className="flex min-h-11 items-center text-[23px] font-semibold leading-tight tracking-[-0.03em] sm:text-[38px]">
-          {t("home.question")}
-        </h1>
+      <div className="relative isolate">
+        <EtherWaves className="-inset-x-3 -top-20 h-48 sm:-top-3 sm:h-[27rem]" />
+        <div className="mx-auto w-full max-w-[620px] pb-4 sm:pt-12">
+          <h1 className="flex min-h-11 items-center text-[23px] font-semibold leading-tight tracking-[-0.03em] sm:text-[38px]">
+            {t("home.question")}
+          </h1>
 
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            setStarting(true);
-            startQuote(customerName);
-          }}
-          className="mt-4 rounded-xl bg-card p-2.5 ring-1 ring-border shadow-[var(--shadow-card)] sm:mt-6"
-        >
-          <div className="flex items-center gap-3 border-b border-border pb-2.5 pl-3">
-            <Users className="h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.6} aria-hidden />
-            <input
-              ref={inputRef}
-              value={customerName}
-              onChange={(event) => setCustomerName(event.target.value)}
-              placeholder={t("home.customer")}
-              aria-label={t("home.customer")}
-              autoComplete="off"
-              enterKeyHint="go"
-              className="h-11 min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-muted-foreground"
-            />
-            <StartButton ready={customerName.trim().length > 0} going={starting}>
-              {t("home.start")}
-            </StartButton>
-          </div>
-          {/* Visina ostaje ista dok se kuca; bez ijednog kupca nema šta da se prikaže. */}
-          <div className={cn((quotes === null || quotes.length + customers.length > 0) && "min-h-[92px] pt-2.5")}>
-            {chips.length ? (
-              <>
-                <p className="px-3 text-[12px] text-muted-foreground">
-                  {query ? t("home.matches") : t("home.recent")}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {chips.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      onClick={() => startQuote(name)}
-                      className="flex h-11 max-w-full items-center gap-2 rounded-xl bg-muted pl-1.5 pr-3.5 text-[13px] font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span
-                        aria-hidden
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-[11px] font-semibold uppercase text-accent-foreground"
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              setStarting(true);
+              startQuote(customerName);
+            }}
+            data-ui-glass-field="live"
+            className="ui-card ui-card--grow mt-4 rounded-xl border border-border bg-card p-[9px] sm:mt-6"
+          >
+            <div className="flex items-center gap-3 border-b border-border pb-2.5 pl-3">
+              <Users className="h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.6} aria-hidden />
+              <input
+                ref={inputRef}
+                value={customerName}
+                onChange={(event) => setCustomerName(event.target.value)}
+                placeholder={t("home.customer")}
+                aria-label={t("home.customer")}
+                autoComplete="off"
+                enterKeyHint="go"
+                className="h-11 min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-muted-foreground"
+              />
+              <StartButton ready={customerName.trim().length > 0} going={starting}>
+                {t("home.start")}
+              </StartButton>
+            </div>
+            {/* Visina ostaje ista dok se kuca; bez ijednog kupca nema šta da se prikaže. */}
+            <div className={cn((quotes === null || quotes.length + customers.length > 0) && "min-h-[92px] pt-2.5")}>
+              {chips.length ? (
+                <>
+                  <p className="px-3 text-[12px] text-muted-foreground">
+                    {query ? t("home.matches") : t("home.recent")}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {chips.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => startQuote(name)}
+                        data-ui-glass-btn=""
+                        className="flex h-11 max-w-full items-center gap-2 rounded-xl bg-muted pl-1.5 pr-3.5 text-[13px] font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {initials(name)}
-                      </span>
-                      <span className="truncate">{name}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : null}
-          </div>
-        </form>
+                        <span
+                          aria-hidden
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-[11px] font-semibold uppercase text-accent-foreground"
+                        >
+                          {initials(name)}
+                        </span>
+                        <span className="truncate">{name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </form>
 
-        <h2 className="mt-8 text-[17px] font-semibold tracking-tight">{t("home.attention")}</h2>
-        {quotes === null ? (
-          <div className="py-6 text-muted-foreground">
-            <StatusMark status="running" size={18} label={t("common.loading")} />
-          </div>
-        ) : rows.length ? (
-          <AttentionRail rows={rows.slice(0, MAX_ROWS)} />
-        ) : (
-          <p className="mt-2 text-[14px] text-muted-foreground">{t("home.calm")}</p>
-        )}
+          <h2 className="mt-8 text-[17px] font-semibold tracking-tight">{t("home.attention")}</h2>
+          {quotes === null ? (
+            <AttentionSkeleton />
+          ) : rows.length ? (
+            <AttentionRail rows={rows.slice(0, MAX_ROWS)} />
+          ) : (
+            <p className="mt-2 text-[14px] text-muted-foreground">{t("home.calm")}</p>
+          )}
 
-        <div className="mt-7 grid grid-cols-3 gap-3 border-t border-border pt-4">
-          {counts.map((count) => (
-            <Link
-              key={count.label}
-              href={count.href}
-              className="-mx-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="block text-[24px] font-semibold leading-tight tracking-tight tabular-nums">
-                {count.value === undefined
-                  ? "–"
-                  : count.value.toLocaleString(locale === "sr" ? "sr-RS" : "en-GB")}
-              </span>
-              <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground sm:text-[13px]">
-                {count.label}
-              </span>
-            </Link>
-          ))}
+          <div className="mt-7 grid grid-cols-3 gap-3 border-t border-border pt-4">
+            {counts.map((count) => (
+              <Link
+                key={count.label}
+                href={count.href}
+                className="-mx-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="block text-[24px] font-semibold leading-tight tracking-tight tabular-nums">
+                  {count.value === undefined
+                    ? "–"
+                    : count.value.toLocaleString(locale === "sr" ? "sr-RS" : "en-GB")}
+                </span>
+                <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground sm:text-[13px]">
+                  {count.label}
+                </span>
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
     </DashboardShell>

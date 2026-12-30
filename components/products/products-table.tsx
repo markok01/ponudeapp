@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FileUp, PackageOpen, Plus, Star } from "lucide-react";
 import { toast } from "sonner";
+import { parseTypedPrice } from "@/utils/typed-price";
 import { errorText } from "@/lib/client-api";
 import { CatalogFilters } from "@/components/catalog/catalog-filters";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
@@ -13,11 +14,12 @@ import { DownloadFileButton } from "@/components/ui/download-file-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { InfoHint } from "@/components/ui/info-hint";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ProductsCatalogLayoutProvider } from "@/components/catalog/products-catalog-layout-context";
 import { ProductsHorecaTable } from "@/components/products/products-horeca-table";
+import { ProductsSkeleton } from "@/components/ui/page-skeletons";
 import { StatusMark } from "@/components/ui/status-mark";
 import { useSettledValue } from "@/hooks/use-settled-value";
 import { useOrgAccess } from "@/hooks/use-org-access";
@@ -141,7 +143,7 @@ export function ProductsTable() {
       toast.error(t("lists.select"));
       throw new Error("no list");
     }
-    const price = parseFloat(form.price.replace(",", "."));
+    const price = parseTypedPrice(form.price) ?? NaN;
     const pdv = parseFloat(form.pdv.replace(",", "."));
     if (Number.isNaN(price) || price < 0) {
       toast.error(t("products.invalidPrice"));
@@ -271,10 +273,9 @@ export function ProductsTable() {
       }
       description={
         summary ? (
-          <span className="inline-flex items-center gap-1.5">
+          <Hint text={t("help.priceList")} side="bottom">
             {summary}
-            <InfoHint text={t("help.priceList")} label={t("help.aria")} side="bottom" />
-          </span>
+          </Hint>
         ) : loadingLists ? (
           "\u00a0"
         ) : (
@@ -448,9 +449,7 @@ export function ProductsTable() {
         ) : null}
         <div className="min-w-0 px-2 pb-2">
           {(loadingLists && !lists.length) || loading ? (
-            <div className="flex items-center justify-center py-20 text-muted-foreground">
-              <StatusMark status="running" size={20} label={t("common.loading")} />
-            </div>
+            <ProductsSkeleton />
           ) : !selectedId ? (
             <EmptyState
               icon={PackageOpen}

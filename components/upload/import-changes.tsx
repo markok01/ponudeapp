@@ -1,5 +1,6 @@
 "use client";
 
+import { TabLens, TabMark } from "@/components/glass/tab-lens";
 import { useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslations } from "@/lib/i18n/locale-provider";
@@ -60,18 +61,23 @@ export function ImportChanges({
         </div>
       </div>
 
-      <div className="up-tabs mt-3" role="group" aria-label={t("upload.tabsLabel")}>
+      <div data-glass-host="" className="up-tabs relative isolate mt-3" role="group" aria-label={t("upload.tabsLabel")}>
+        {active ? <TabLens value={active} /> : null}
         {tabs.map((tab) => (
           <button
             key={tab.kind}
             type="button"
             className="up-tab"
+            data-glass-option={tab.kind === "unchanged" ? undefined : ""}
             data-kind={tab.kind}
             disabled={tab.kind === "unchanged"}
             aria-pressed={tab.kind === "unchanged" ? undefined : tab.kind === active}
             onClick={() => setPicked(tab.kind)}
           >
-            {tab.label} <b>{tab.count}</b>
+            {tab.kind === active ? <TabMark className="up-tab__mark" /> : null}
+            <span className="relative z-20">
+              {tab.label} <b>{tab.count}</b>
+            </span>
           </button>
         ))}
       </div>

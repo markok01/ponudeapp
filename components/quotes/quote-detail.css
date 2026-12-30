@@ -9,10 +9,9 @@
 .qd-panel {
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card);
   padding: 7px;
-  box-shadow: var(--shadow-card);
 }
 
 /* overflow-x: hidden pravi od strane skrol-okvir, pa se traka ne bi lepila za dno ekrana. */
@@ -43,7 +42,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--ui-fill);
   padding: 4px;
 }
@@ -54,7 +53,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   color: var(--muted-foreground);
   font-size: 13px;
   font-weight: 500;
@@ -99,7 +98,7 @@
   display: inline-flex;
   height: 44px;
   align-items: center;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--ui-fill) 65%, transparent);
   padding: 0 14px;
   color: var(--muted-foreground);
@@ -129,10 +128,10 @@
   width: 100%;
   max-width: 460px;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin: auto auto 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card);
   padding: 7px;
   box-shadow: 0 2px 4px rgba(20, 23, 31, 0.06), 0 22px 44px -14px rgba(20, 23, 31, 0.4);
@@ -149,7 +148,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   font-size: 10px;
   font-weight: 500;
   line-height: 12px;
@@ -183,8 +182,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-left: 2px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--primary);
   padding: 0 12px;
   color: var(--primary-foreground);
@@ -226,7 +224,7 @@
     height: 64px;
     justify-content: flex-start;
     gap: 12px;
-    border-radius: 12px;
+    border-radius: var(--radius);
     box-shadow: inset 0 0 0 1px var(--border);
     padding: 0 14px;
     font-size: 14px;

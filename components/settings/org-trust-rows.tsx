@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { errorText, sharedGet } from "@/lib/client-api";
 import { SettingRow } from "@/components/settings/settings-ui";
 import { DownloadFileButton } from "@/components/ui/download-file-button";
-import { StatusMark } from "@/components/ui/status-mark";
+import { PeopleSkeleton } from "@/components/ui/page-skeletons";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import { formatDate, formatFileSize } from "@/utils/format";
 
@@ -110,7 +110,7 @@ export function OrgActivity() {
         {t("settings.activityHelp")}
       </p>
       {loading ? (
-        <StatusMark status="running" size={16} className="mt-3 text-muted-foreground" />
+        <PeopleSkeleton count={3} className="mt-3" />
       ) : rows.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">{t("settings.activityEmpty")}</p>
       ) : (

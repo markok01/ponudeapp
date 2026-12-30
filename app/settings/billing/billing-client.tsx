@@ -181,7 +181,7 @@ export default function BillingPageClient() {
           {PAID_PLANS.map((plan) => {
             const current = status?.plan === plan && !status.writeBlocked;
             return (
-              <Card key={plan} className={current ? "border-primary" : undefined}>
+              <Card key={plan} className={current ? "ui-card--grow border-primary" : "ui-card--grow"}>
                 <CardHeader>
                   <CardTitle>{t(`billing.plan.${plan}`)}</CardTitle>
                 </CardHeader>

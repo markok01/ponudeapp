@@ -39,7 +39,7 @@ export function CatalogFilters({
 
   const brandSelect = (className?: string) => (
     <Select value={category} onValueChange={onCategoryChange}>
-      <SelectTrigger className={className} aria-label={t("catalog.brand")}>
+      <SelectTrigger data-ui-glass-btn="" className={className} aria-label={t("catalog.brand")}>
         <SelectValue placeholder={t("catalog.allBrands")} />
       </SelectTrigger>
       <SelectContent>
@@ -70,6 +70,7 @@ export function CatalogFilters({
             {...props}
             aria-label={t("catalog.filters")}
             title={t("catalog.filters")}
+            data-ui-glass-btn=""
             className={cn(
               "relative grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring",
               open && "bg-muted/70",

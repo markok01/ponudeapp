@@ -3,8 +3,9 @@
 /* eslint-disable react-hooks/refs -- izvorni kod: vrednosti se čitaju u petlji crtanja, bez novog rendera */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { createPortal } from "react-dom";
+import { playSound, wakeSound } from "@/lib/sounds";
 
 /* ══ Eye tracker ═══════════════════════════════════════════
    A ball with two eyes that watches your cursor, wherever it is
@@ -134,6 +135,11 @@ const MOOD_LINES: MoodLines = {
   crying: ["Why are you like this...", "I just wanted to help..."],
   forgiving: ["Fine, I forgive you."],
 };
+/* how hard a poke lands, by mood */
+const FORCE: Record<Mood, number> = { calm: 1, annoyed: 1.25, angry: 1.6, crying: 0.85 };
+/* after a hit the eyes squeeze shut, then open wide for a moment */
+const WINCE_MS = 190;
+const STARE_MS = 460;
 const COOL_MS = 4500;
 const KEY_MS = 38;
 const HOLD_MS = 1500;
@@ -296,13 +302,79 @@ export function EyeTracker({
     speaking.current = false;
     setTalking(false);
   };
-  const poke = () => {
+  /* ── a poke is a hit ──────────────────────────────────────
+     It is knocked away from the finger, flattened along the blow,
+     and swings back past its place before it settles. A few short
+     strokes fly off the spot that was hit. */
+  const ball = useRef<SVGSVGElement>(null);
+  const burst = useRef<SVGPathElement>(null);
+  const hitAt = useRef(-1e4);
+  const shove = useRef<{ x: number; y: number } | null>(null);
+  const hit = (event: MouseEvent, force: number) => {
+    const el = ball.current;
+    const at = box.current?.getBoundingClientRect();
+    if (still || !el || !at) return;
+    let dx = at.left + at.width / 2 - event.clientX;
+    let dy = at.top + at.height / 2 - event.clientY;
+    /* dead centre has no side, so it picks one */
+    if (Math.hypot(dx, dy) < 2) {
+      const a = Math.random() * Math.PI * 2;
+      dx = Math.cos(a);
+      dy = Math.sin(a);
+    }
+    const d = Math.hypot(dx, dy);
+    const x = dx / d;
+    const y = dy / d;
+    const angle = (Math.atan2(y, x) * 180) / Math.PI;
+    const far = at.width * 0.15 * force;
+    const lean = (x || 1) * 11 * force;
+    const pose = (go: number, turned: number, along: number, across: number) =>
+      `translate(${(x * far * go).toFixed(2)}px, ${(y * far * go).toFixed(2)}px) rotate(${(lean * turned).toFixed(2)}deg) ` +
+      `rotate(${angle.toFixed(2)}deg) scale(${along}, ${across}) rotate(${(-angle).toFixed(2)}deg)`;
+    el.animate(
+      [
+        { transform: pose(0, 0, 1, 1), easing: "ease-out" },
+        { transform: pose(1, 1, 0.74, 1.14), offset: 0.14, easing: "ease-in-out" },
+        { transform: pose(-0.5, -0.7, 1.1, 0.93), offset: 0.4, easing: "ease-in-out" },
+        { transform: pose(0.22, 0.35, 0.97, 1.03), offset: 0.64, easing: "ease-in-out" },
+        { transform: pose(-0.08, -0.12, 1.01, 0.99), offset: 0.83, easing: "ease-in-out" },
+        { transform: pose(0, 0, 1, 1) },
+      ],
+      { duration: 520 },
+    );
+    hitAt.current = performance.now();
+    shove.current = { x: x * 0.09 * force, y: y * 0.09 * force };
+
+    const marks = burst.current;
+    if (!marks) return;
+    const back = Math.atan2(-y, -x);
+    let path = "";
+    for (const spread of [-0.75, -0.25, 0.25, 0.75]) {
+      const c = Math.cos(back + spread);
+      const s = Math.sin(back + spread);
+      const end = 64 + 7 * force;
+      path += `M${(50 + c * 56).toFixed(1)} ${(50 + s * 56).toFixed(1)}L${(50 + c * end).toFixed(1)} ${(50 + s * end).toFixed(1)}`;
+    }
+    marks.setAttribute("d", path);
+    marks.animate(
+      [
+        { opacity: 1, transform: "scale(0.82)" },
+        { opacity: 1, transform: "scale(1.02)", offset: 0.45 },
+        { opacity: 0, transform: "scale(1.12)" },
+      ],
+      { duration: 300, easing: "ease-out" },
+    );
+  };
+  const poke = (event: MouseEvent) => {
     if (idle) return;
     const next = moodAt(++pokes.current);
     const changed = next !== moodNow.current;
     moodNow.current = next;
     setMood(next);
     setJolt((n) => n + 1);
+    hit(event, FORCE[next]);
+    wakeSound(next);
+    playSound(next);
 
     window.clearTimeout(cooling.current);
     cooling.current = window.setTimeout(() => {
@@ -352,6 +424,9 @@ export function EyeTracker({
       }
       const since = now - blink;
       if (since < 160) lid = 1 - 0.9 * Math.sin((since / 160) * Math.PI);
+      const struck = now - hitAt.current;
+      if (struck < WINCE_MS) lid = 0.14;
+      else if (struck < STARE_MS) lid = 1.16;
 
       /* the turn that brings the front of the ball to the face's
          spot: yaw about the vertical, pitch about the horizontal */
@@ -435,6 +510,12 @@ export function EyeTracker({
       const sad = moodNow.current === "crying";
       const gx = sad ? 0 : t.tx;
       const gy = sad ? 0.12 : t.ty;
+      if (shove.current) {
+        /* the blow turns the ball too, and the spring brings it back */
+        t.vx += shove.current.x;
+        t.vy += shove.current.y;
+        shove.current = null;
+      }
       if (still) {
         t.x = gx;
         t.y = gy;
@@ -574,6 +655,7 @@ export function EyeTracker({
       aria-label={label}
     >
       <svg
+        ref={ball}
         className="eyt-ball"
         viewBox="0 0 100 100"
         data-poke={idle ? undefined : true}
@@ -601,6 +683,7 @@ export function EyeTracker({
           </g>
         ))}
         </g>
+        <path ref={burst} className="eyt-burst" />
         {/* outside the clip, so they can roll off the face */}
         {mood === "crying"
           ? [34, 66].map((x, i) => (

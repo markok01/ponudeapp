@@ -30,7 +30,8 @@ import { fetchAppSettings } from "@/lib/app-settings";
 import { resolveCatalogThemeFromSettings } from "@/lib/catalog-theme";
 import { QuoteDetailItems } from "@/components/quotes/quote-detail-items";
 import { QuoteStatusSteps } from "@/components/quotes/quote-status-steps";
-import { InfoHint } from "@/components/ui/info-hint";
+import { Hint } from "@/components/ui/hint";
+import { QuoteDetailSkeleton } from "@/components/ui/page-skeletons";
 import { StatusMark } from "@/components/ui/status-mark";
 import { readSavedQuote } from "@/lib/saved-quote";
 import { isQuoteLocked, type QuoteStatus } from "@/lib/quote-status";
@@ -107,13 +108,7 @@ export function QuoteDetailView({ id }: { id: string }) {
 
   // Dugmad za status čekaju prava korisnika; bez ovoga bi gurnula već prikazanu ponudu.
   if (loading || (access.loading && !prepared)) {
-    return (
-      <DashboardShell title={t("quotes.detailTitle")} description={t("common.loading")}>
-        <div className="flex items-center justify-center py-24 text-muted-foreground">
-          <StatusMark status="running" size={20} label={t("quotes.loadingQuote")} />
-        </div>
-      </DashboardShell>
-    );
+    return <QuoteDetailSkeleton />;
   }
 
   if (!quote) {
@@ -268,7 +263,7 @@ export function QuoteDetailView({ id }: { id: string }) {
       </div>
 
       <div className="qd">
-        <section className="qd-panel">
+        <section className="qd-panel ui-card">
           <div className="no-print">
             <QuoteStatusSteps quote={quote} />
             {statusButtons ? (
@@ -276,9 +271,8 @@ export function QuoteDetailView({ id }: { id: string }) {
             ) : null}
             {quote.prices_stale ? <p className="ui-warn mt-2">{t("quotes.pricesStale")}</p> : null}
             {locked ? (
-              <p className="mt-3 flex items-start gap-1.5 px-3 text-[13px] text-muted-foreground">
-                <InfoHint text={t("help.lockedQuote")} label={t("help.aria")} />
-                <span>{t("quotes.lockedHint")}</span>
+              <p className="mt-3 px-3 text-[13px] text-muted-foreground">
+                <Hint text={t("help.lockedQuote")}>{t("quotes.lockedHint")}</Hint>
               </p>
             ) : null}
           </div>
@@ -301,8 +295,7 @@ export function QuoteDetailView({ id }: { id: string }) {
               <StatusMark status="running" size={18} className="no-print text-muted-foreground" />
             ) : null}
             {actionStatus === "draft" ? (
-              <span className="no-print ml-auto inline-flex items-center gap-2">
-                <InfoHint text={t("help.refreshPrices")} label={t("help.aria")} />
+              <Hint tap={false} text={t("help.refreshPrices")} className="no-print ml-auto inline-flex">
                 <button
                   type="button"
                   className="qd-pill"
@@ -311,7 +304,7 @@ export function QuoteDetailView({ id }: { id: string }) {
                 >
                   {t("quotes.refreshPrices")}
                 </button>
-              </span>
+              </Hint>
             ) : null}
           </div>
 
@@ -333,7 +326,7 @@ export function QuoteDetailView({ id }: { id: string }) {
           </div>
         </section>
 
-        <div className="qd-dock no-print" role="toolbar" aria-label={t("quotes.actions")}>
+        <div data-ui-glass="" className="qd-dock no-print" role="toolbar" aria-label={t("quotes.actions")}>
           {locked ? null : (
             <Link href={`/quotes/${quote.id}/edit`} className="qd-tool">
               <Pencil aria-hidden />
@@ -357,7 +350,7 @@ export function QuoteDetailView({ id }: { id: string }) {
             {t("quotes.duplicate")}
           </Link>
           {statusButtons ? (
-            <div className="ml-1 flex items-center gap-1.5 border-l border-border pl-2.5 max-xl:hidden">
+            <div className="flex items-center gap-2 border-l border-border pl-2 max-xl:hidden">
               {statusButtons}
             </div>
           ) : null}

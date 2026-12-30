@@ -98,7 +98,7 @@ export function CompanySection({
   return (
     <form onSubmit={(e) => e.preventDefault()} className="flex flex-1 flex-col">
       <SectionHead title={t("settings.companyHeading")} text={t("settings.companyHint")} />
-      <div className="grid gap-3 @sm:gap-2.5">
+      <div className="grid gap-3">
         {FIELDS.map(({ key, id, labelKey, inputMode }) => (
           <div key={key} className="grid gap-1.5 @sm:grid-cols-[6.5rem_minmax(0,1fr)] @sm:items-center @sm:gap-3">
             <Label htmlFor={id} className="font-normal text-muted-foreground">

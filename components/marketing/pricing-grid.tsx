@@ -73,7 +73,7 @@ export function PricingGrid({ highlight = "pro" }: { highlight?: (typeof PLANS)[
             <Card
               key={plan}
               className={cn(
-                "flex flex-col",
+                "ui-card--grow flex flex-col",
                 featured && "border-foreground",
               )}
             >

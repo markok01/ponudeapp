@@ -47,7 +47,7 @@ export function CatalogTableShell({
       }
     >
       {scrollHint}
-      <div className={scrollBodyClass ?? maxHeightClass}>{children}</div>
+      <div data-page-list="" className={scrollBodyClass ?? maxHeightClass}>{children}</div>
     </div>
   );
 }

@@ -82,7 +82,7 @@ export function CustomerTitleField({
 
   return (
     <div
-      className="relative flex min-w-0 items-center gap-1.5 lg:gap-2.5"
+      className="relative flex min-w-0 items-center gap-2"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) close();
       }}
@@ -133,6 +133,7 @@ export function CustomerTitleField({
             inputRef.current?.focus();
           }
         }}
+        data-ui-glass-btn=""
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-foreground/[0.07] transition-colors hover:bg-foreground/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
       >
         <ChevronDown
@@ -142,12 +143,13 @@ export function CustomerTitleField({
       </button>
 
       {shown ? (
+        <div data-ui-glass="" className="ui-pop absolute left-0 top-[calc(100%+0.5rem)] z-40 w-80 max-w-[calc(100vw-5rem)]">
         <div
           ref={listRef}
           id={listId}
           role="listbox"
           aria-label={t("customers.pick")}
-          className="ui-pop absolute left-0 top-[calc(100%+0.5rem)] z-40 max-h-[min(19rem,50dvh)] w-80 max-w-[calc(100vw-5rem)] overflow-y-auto overscroll-contain p-2 text-[14px] font-medium tracking-normal"
+          className="max-h-[min(19rem,50dvh)] overflow-y-auto overscroll-contain p-2 text-[14px] font-medium tracking-normal"
         >
           <div className="relative">
             {active >= 0 ? (
@@ -179,6 +181,7 @@ export function CustomerTitleField({
               );
             })}
           </div>
+        </div>
         </div>
       ) : null}
     </div>

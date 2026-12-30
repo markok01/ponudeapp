@@ -6,7 +6,7 @@ import type { PreviewSpot } from "@/components/settings/quote-preview";
 import { SaveBar, SectionHead, SettingRow } from "@/components/settings/settings-ui";
 import { SaveButton } from "@/components/ui/action-buttons";
 import { CurrencySelect } from "@/components/ui/currency-select";
-import { InfoHint } from "@/components/ui/info-hint";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { persistAppSettings } from "@/lib/app-settings";
@@ -117,10 +117,7 @@ export function LookSection({
     <form onSubmit={(e) => e.preventDefault()} className="flex flex-1 flex-col">
       <SectionHead
         title={
-          <>
-            {t("settings.sectionLook")}
-            <InfoHint text={t("help.catalogTheme")} label={t("help.aria")} />
-          </>
+          <Hint text={t("help.catalogTheme")}>{t("settings.sectionLook")}</Hint>
         }
         text={t("settings.catalogThemeHelp")}
       />
@@ -189,10 +186,7 @@ export function LookSection({
       <SettingRow
         className="mt-5 pb-0"
         title={
-          <>
-            {t("settings.currency")}
-            <InfoHint text={t("help.currency")} label={t("help.aria")} />
-          </>
+          <Hint text={t("help.currency")}>{t("settings.currency")}</Hint>
         }
         text={t("settings.currencyHelp")}
       >

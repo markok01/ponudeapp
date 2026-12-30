@@ -223,10 +223,6 @@ svg:is(.lucide, [data-icon])[data-playing] {
     --o: 20px 6px;
     animation-name: icon-shift;
   }
-  &[data-icon="info"] > :not(:first-child) {
-    --y: -1.2px;
-    animation-name: icon-shift;
-  }
 
   /* ─── Oko trepne ─── */
 
@@ -238,6 +234,8 @@ svg:is(.lucide, [data-icon])[data-playing] {
 
   &:is(.lucide-circle-check, .lucide-shield-check) > :nth-child(2),
   &.lucide-credit-card > :nth-child(2),
+  &.lucide-building-2 > *,
+  &.lucide-sliders-horizontal > *,
   &.lucide-book-open > :first-child,
   &.lucide-calendar-days > :nth-child(4),
   &.lucide-save > :nth-child(2),

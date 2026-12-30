@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Clock, X } from "lucide-react";
-import { InfoHint } from "@/components/ui/info-hint";
+import { Hint } from "@/components/ui/hint";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import { quoteDisplayStatus } from "@/lib/quote-status";
 import type { Quote } from "@/types";
@@ -54,18 +54,17 @@ export function QuoteStatusSteps({ quote }: { quote: Quote }) {
             <span key={tone} className={tone ? "qd-step__mark ui-tile--pop" : "qd-step__mark"} data-tone={tone}>
               {Icon ? <Icon className="h-3 w-3" strokeWidth={3} aria-hidden /> : null}
             </span>
-            <span className="min-w-0 sm:flex-1">
+            <Hint
+              side="bottom"
+              text={index === current ? t("help.quoteStatus") : ""}
+              className="min-w-0 sm:flex-1"
+            >
               {step.short ? <span className="block truncate sm:hidden">{step.short}</span> : null}
               <span className={step.short ? "block truncate max-sm:hidden" : "block truncate"}>
                 {step.title}
               </span>
               <span className="qd-step__note">{step.note}</span>
-            </span>
-            {index === current ? (
-              <span className="max-sm:hidden">
-                <InfoHint side="bottom" text={t("help.quoteStatus")} label={t("help.aria")} />
-              </span>
-            ) : null}
+            </Hint>
           </li>
         );
       })}

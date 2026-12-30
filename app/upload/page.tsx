@@ -203,9 +203,9 @@ export default function UploadPage() {
   const hasFile = importFile !== null;
 
   return (
-    <DashboardShell title={t("upload.title")} description={t("upload.description")}>
+    <DashboardShell title={t("upload.title")}>
       <form onSubmit={handleImport} className="up">
-        <section className="up-panel up-main">
+        <section className="up-panel up-main ui-card">
           <FileDrop file={importFile} disabled={importing || !priceListId} onPick={pickFile} />
           {hasFile && previewing ? (
             <div className="grid flex-1 place-items-center py-16">
@@ -235,7 +235,7 @@ export default function UploadPage() {
           ) : null}
         </section>
 
-        <section className="up-panel up-side">
+        <section className="up-panel up-side ui-card">
           <Label htmlFor="target-list">{t("upload.targetList")}</Label>
           {lists?.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">

@@ -2,12 +2,13 @@ import { quoteDisplayStatus, type QuoteStatus } from "@/lib/quote-status";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
-const TONE: Record<QuoteStatus, string> = {
-  draft: "border-border bg-muted/60 text-muted-foreground",
-  sent: "border-transparent bg-primary/10 text-primary",
-  accepted: "border-transparent bg-success/12 text-success",
-  rejected: "border-transparent bg-destructive/12 text-destructive",
-  expired: "border-transparent bg-amber-500/12 text-amber-800 dark:text-amber-200",
+/** Prazna tačka je započeto, puna je otišlo kupcu, a boja znači odgovor ili istek. */
+const DOT: Record<QuoteStatus, string> = {
+  draft: "border-[1.5px] border-muted-foreground/70",
+  sent: "bg-foreground",
+  accepted: "bg-success",
+  rejected: "bg-destructive",
+  expired: "bg-amber-500",
 };
 
 export function QuoteStatusBadge({
@@ -25,11 +26,11 @@ export function QuoteStatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-lg border px-2.5 py-1 text-[12px] font-medium tracking-wide",
-        TONE[shown],
+        "inline-flex items-center gap-2 whitespace-nowrap text-[13px] text-muted-foreground",
         className,
       )}
     >
+      <span aria-hidden className={cn("size-[7px] shrink-0 rounded-full", DOT[shown])} />
       {t(`quotes.status.${shown}`)}
     </span>
   );

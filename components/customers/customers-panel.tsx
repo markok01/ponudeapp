@@ -16,13 +16,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { InfoHint } from "@/components/ui/info-hint";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { RowGlide } from "@/components/ui/row-glide";
 import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
-import { StatusMark } from "@/components/ui/status-mark";
+import { PeopleSkeleton } from "@/components/ui/page-skeletons";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import type { Customer, CustomerWithQuotes } from "@/types";
 
@@ -99,7 +99,12 @@ function ToolLabel({ icon: Icon, children }: { icon: LucideIcon; children: strin
   );
 }
 
-export function CustomersPanel() {
+export function CustomersPanel({
+  onCounts,
+}: {
+  /** Koliko ima svih kupaca i koliko njih bez ponude; pretraga ih ne menja. */
+  onCounts: (all: number, withoutQuotes: number) => void;
+}) {
   const t = useTranslations();
   const [customers, setCustomers] = useState<CustomerWithQuotes[]>([]);
   const [loading, setLoading] = useState(true);
@@ -122,12 +127,16 @@ export function CustomersPanel() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setCustomers(data);
+      if (!q.trim()) {
+        const all = data as CustomerWithQuotes[];
+        onCounts(all.length, all.filter((customer) => !customer.quotes.length).length);
+      }
     } catch {
       toast.error(t("customers.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, onCounts]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(search), 200);
@@ -225,7 +234,7 @@ export function CustomersPanel() {
           />
           <div className="flex gap-2 max-sm:w-full">
             <Select value={filter} onValueChange={(value) => setFilter(value as FilterKey)}>
-              <SelectTrigger aria-label={t("customers.filter")} className={toolClass}>
+              <SelectTrigger aria-label={t("customers.filter")} data-ui-glass-btn="" className={toolClass}>
                 <ToolLabel icon={ListFilter}>
                   {filter === "all" ? t("customers.filter") : t(FILTERS[filter].label)}
                 </ToolLabel>
@@ -242,7 +251,7 @@ export function CustomersPanel() {
               </SelectContent>
             </Select>
             <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
-              <SelectTrigger aria-label={t("customers.sort")} className={toolClass}>
+              <SelectTrigger aria-label={t("customers.sort")} data-ui-glass-btn="" className={toolClass}>
                 <ToolLabel icon={ArrowUpDown}>{t(SORTS[sort].label)}</ToolLabel>
               </SelectTrigger>
               <SelectContent align="end">
@@ -261,9 +270,7 @@ export function CustomersPanel() {
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-16">
-            <StatusMark status="running" size={24} className="text-muted-foreground" />
-          </div>
+          <PeopleSkeleton className="mt-2" />
         ) : customers.length === 0 ? (
           <EmptyState
             icon={Users}
@@ -315,9 +322,8 @@ export function CustomersPanel() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="inline-flex items-center gap-1.5">
-                {t("customers.taxId")}
-                <InfoHint text={t("help.taxId")} label={t("help.aria")} />
+              <Label className="block w-fit">
+                <Hint text={t("help.taxId")}>{t("customers.taxId")}</Hint>
               </Label>
               <Input
                 value={form.tax_id}

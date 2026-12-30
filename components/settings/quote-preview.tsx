@@ -112,7 +112,7 @@ export function QuotePreview({
 
   return (
     <figure className="xl:sticky xl:top-3">
-      <div ref={frameRef} className="qp-frame" role="img" aria-label={t("settings.previewLabel")}>
+      <div ref={frameRef} className="qp-frame ui-card ui-card--grow" role="img" aria-label={t("settings.previewLabel")}>
         <div className="qp-paper" aria-hidden data-top>
           <div className="flex justify-between gap-[2em]">
             <div className="grid min-w-0 content-start justify-items-start gap-[1em]">

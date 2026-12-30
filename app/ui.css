@@ -12,7 +12,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
+  border-radius: 9px;
   background: #18181b;
   color: #fff;
 }
@@ -37,7 +37,7 @@
   cursor: text;
   align-items: center;
   gap: 8px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--ui-fill);
   padding: 0 6px 0 12px;
   transition: box-shadow 0.15s ease;
@@ -46,13 +46,82 @@
   box-shadow: inset 0 0 0 1.5px var(--foreground);
 }
 
+/* Kartice i bela polja: meka senka koja se pojača pod mišem. Kartica za klik i poraste 1 %;
+   velika radna polja ne rastu, da se redovi ne pomeraju dok se cilja. */
+.ui-card {
+  box-shadow: var(--shadow-card);
+  transition: transform var(--card-ease), box-shadow var(--card-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ui-card:hover {
+    box-shadow: var(--shadow-card-hover);
+  }
+  .ui-card--grow:hover {
+    transform: scale(1.01);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-card--grow:hover {
+    transform: none;
+  }
+}
+
 /* Sve što iskače: spiskovi i prozori. */
 .ui-pop {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card);
   color: var(--foreground);
   box-shadow: var(--shadow-pop);
+}
+
+/* Natpis sa objašnjenjem (components/ui/hint.tsx). */
+.ui-hint {
+  cursor: help;
+  border-radius: 6px;
+  outline: none;
+  transition: color 0.15s ease;
+}
+.ui-hint[data-open] {
+  color: var(--foreground);
+}
+.ui-hint:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+.ui-hint button {
+  cursor: pointer;
+}
+.ui-hint__panel {
+  position: fixed;
+  z-index: 200;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 1.5rem));
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19px;
+  text-align: left;
+  pointer-events: none;
+  animation: ui-hint-in 0.18s cubic-bezier(0, 0, 0.5, 1);
+}
+/* Na tamnom polju mora da se odvoji od podloge. */
+.dark .ui-hint__panel {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: #262a33;
+}
+@keyframes ui-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-hint__panel {
+    animation: none;
+  }
 }
 
 .ui-pop--in {
@@ -64,6 +133,50 @@
     transform: translateY(-6px);
   }
 }
+/* Dan u kalendaru i dugmad oko njega. */
+.ui-day {
+  display: grid;
+  height: 40px;
+  min-height: 0;
+  place-items: center;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.ui-day[data-past] {
+  color: var(--muted-foreground);
+}
+.ui-day[data-today] {
+  box-shadow: inset 0 0 0 1px var(--border);
+  font-weight: 700;
+}
+.ui-day:hover:not(:disabled) {
+  background: var(--ui-fill);
+}
+.ui-day[aria-pressed="true"],
+.ui-day[aria-pressed="true"]:hover {
+  background: var(--foreground);
+  color: var(--card);
+  font-weight: 600;
+}
+.ui-day:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--foreground);
+}
+.ui-day:disabled {
+  opacity: 0.4;
+}
+.ui-day.w-11,
+.ui-day.flex-1 {
+  height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ui-day--quick {
+  background: color-mix(in srgb, var(--ui-fill) 65%, transparent);
+}
 /* Red u panelu koji iskače: spisak cenovnika i radnje ispod njega. */
 .ui-item {
   display: flex;
@@ -71,7 +184,7 @@
   min-height: 44px;
   align-items: center;
   gap: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 0 12px;
   text-align: left;
   font-size: 14px;
@@ -128,7 +241,7 @@
   position: absolute;
   inset: 0 0 auto;
   z-index: -1;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--ui-fill);
   opacity: 0;
   pointer-events: none;
@@ -140,6 +253,9 @@
 .ui-glide__mark[data-on] {
   opacity: 1;
 }
+.ui-glide__mark[data-scrolling] {
+  transition: opacity 0.15s ease;
+}
 
 /* Boja brenda dolazi iz podešavanja kataloga, ovde razblažena. */
 .ui-brand {
@@ -148,7 +264,7 @@
   align-items: center;
   gap: 8px;
   margin: 4px 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--horeca-brand) 22%, var(--card));
   padding: 0 12px;
   font-size: 12px;
@@ -176,7 +292,7 @@
 /* Izbor jedne od više mogućnosti. */
 .ui-choice {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 10px 14px;
   text-align: left;
   transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -197,7 +313,7 @@
 
 .ui-warn {
   border: 1px solid rgba(217, 119, 6, 0.35);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, #f59e0b 9%, var(--card));
   padding: 10px 14px;
   color: #78350f;
@@ -236,9 +352,8 @@
   container-type: inline-size;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: #fff;
-  box-shadow: var(--shadow-card);
 }
 .qp-paper {
   padding: 3.6em;
@@ -325,7 +440,7 @@
   height: 44px;
   flex-shrink: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card);
   padding: 0 14px;
   font-size: 14px;
@@ -347,21 +462,25 @@
 }
 @media (min-width: 1280px) {
   .set-nav {
-    width: 208px;
+    width: 232px;
     flex-shrink: 0;
     flex-direction: column;
     gap: 0;
     overflow: visible;
+    height: 100%;
     margin: 0;
     border-right: 1px solid var(--border);
     padding: 12px;
+  }
+  .set-rail__panel {
+    height: 100%;
   }
   .set-nav__mark {
     position: absolute;
     inset: 12px 12px auto;
     display: block;
     height: 60px;
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--ui-fill);
     transform: translateY(calc(var(--at) * 100%));
     transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
@@ -371,7 +490,13 @@
     height: 60px;
     border: 0;
     background: transparent;
-    padding: 0 12px;
+    padding: 0 12px 0 44px;
+  }
+  .set-nav__icon {
+    position: absolute;
+    z-index: 20;
+    top: 21px;
+    left: 14px;
   }
   .set-nav__item[aria-current] {
     background: transparent;
@@ -386,6 +511,49 @@
     font-weight: 400;
     line-height: 17px;
     text-overflow: ellipsis;
+  }
+}
+/* Na širokom ekranu strana stoji, a skroluje se samo blok sa podešavanjima. Prenizak ekran skroluje ceo. */
+@media (min-width: 1280px) and (min-height: 520px) {
+  .dashboard-bg:has(.set-view) {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .dashboard-bg:has(.set-view) > div,
+  .dashboard-bg:has(.set-view) main,
+  .dashboard-bg:has(.set-view) main > div {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+  .set-view {
+    min-height: 0;
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .set-view > .set-frame {
+    min-height: 0;
+    flex: 1;
+  }
+  .set-main {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .set-preview {
+    min-height: 0;
+  }
+  .set-preview > figure {
+    display: flex;
+    max-height: 100%;
+    flex-direction: column;
+  }
+  .set-preview .qp-frame {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
   }
 }
 .set-body {
@@ -403,5 +571,101 @@
   }
   .set-body {
     animation: none;
+  }
+}
+
+.ui-search .ui-tile {
+  border-radius: var(--radius-inner);
+}
+
+/* ─── Učitavanje (components/ui/skeleton.tsx) ─── */
+.ui-shimmer {
+  --glint: rgba(255, 255, 255, 0.85);
+  position: relative;
+  overflow: hidden;
+  border-radius: inherit;
+  /* Strana koja se učita brzo ne pokaže ništa. */
+  animation: ui-shimmer-show 0.25s ease-out 0.3s backwards;
+}
+.dark .ui-shimmer {
+  --glint: rgba(255, 255, 255, 0.07);
+}
+/* Jedan odsjaj preko svega; pomera se samo transform, pa ne opterećuje telefon. */
+.ui-shimmer::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 32%, var(--glint) 50%, transparent 68%);
+  transform: translateX(-100%);
+  animation: ui-shimmer 1.6s cubic-bezier(0.4, 0, 0.4, 1) infinite;
+}
+/* U sloju, da mera, zaobljenje i sakrivanje iz className uvek pobede. */
+@layer components {
+  .ui-bone {
+    display: block;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--foreground) 9%, var(--card));
+  }
+}
+@keyframes ui-shimmer-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ui-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-shimmer::after {
+    display: none;
+  }
+}
+
+/* ─── Talasi u pozadini (components/ui/ether-waves.tsx) ─── */
+.ui-waves {
+  position: absolute;
+  z-index: -1;
+  color: var(--foreground);
+  opacity: 0.2;
+  pointer-events: none;
+  /* Niti se gube ka ivicama i pre teksta ispod. */
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent),
+    linear-gradient(180deg, transparent, #000 14%, #000 58%, transparent);
+  mask-composite: intersect;
+}
+.ui-waves canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.dark .ui-waves {
+  opacity: 0.26;
+}
+
+/* Radnje i ponovljeni brend čekaju miša; na dodir i tastaturu su uvek dostupni. */
+@media (hover: hover) {
+  .quote-row__delete {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .quote-row:is(:hover, :focus-within) .quote-row__delete {
+    opacity: 1;
+  }
+  .catalog-table-products .catalog-col-brand {
+    transition: opacity 0.15s;
+  }
+  .catalog-table-products tr:not(:hover, :focus-within, [data-dirty]) > td.catalog-col-brand > *,
+  .catalog-table-products th.catalog-col-brand {
+    opacity: 0;
+  }
+  /* Bez :has(:hover): on bi na svaki pomeraj miša iznova računao svih 1600 redova. */
+  .ui-glide__mark[data-on] ~ .catalog-table-products th.catalog-col-brand,
+  .catalog-table-products:is(:focus-within, [data-dirty]) th.catalog-col-brand {
+    opacity: 1;
   }
 }

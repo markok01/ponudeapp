@@ -8,9 +8,8 @@
 .up-panel {
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card);
-  box-shadow: var(--shadow-card);
 }
 .up-main {
   display: flex;
@@ -45,7 +44,7 @@
   align-items: center;
   justify-content: center;
   border: 1.5px dashed color-mix(in srgb, var(--foreground) 18%, transparent);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 32px 20px;
   text-align: center;
   transition: background-color 0.2s ease, border-color 0.2s ease;
@@ -63,7 +62,7 @@
   display: inline-flex;
   height: 44px;
   align-items: center;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--primary);
   padding: 0 20px;
   color: var(--primary-foreground);
@@ -137,7 +136,7 @@
   min-height: 60px;
   align-items: center;
   gap: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--ui-fill);
   padding: 8px 8px 8px 12px;
 }
@@ -152,7 +151,7 @@
   align-items: center;
   gap: 8px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card);
   padding: 0 14px;
   font-size: 14px;
@@ -200,14 +199,14 @@
 .up-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px;
 }
 .up-tab {
   display: inline-flex;
   height: 44px;
   align-items: center;
   gap: 8px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 0 12px;
   color: var(--muted-foreground);
   font-size: 14px;
@@ -288,9 +287,6 @@
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 639px) {
-  .up-tabs {
-    gap: 2px;
-  }
   .up-tab {
     gap: 6px;
     padding: 0 9px;

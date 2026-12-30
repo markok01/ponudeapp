@@ -187,6 +187,7 @@ export function HoldToConfirm({
         if (event.detail === 0 && !pointer) void hold();
       }}
       style={style}
+      data-ui-glass-btn="hold"
       className={cn(
         "relative inline-grid shrink-0 touch-manipulation select-none place-items-stretch overflow-hidden whitespace-nowrap bg-zinc-100 font-medium tracking-tight text-zinc-900 outline-none ring-1 ring-inset ring-zinc-900/10 [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-zinc-500 dark:bg-white/10 dark:text-zinc-100 dark:ring-white/10 disabled:pointer-events-none disabled:opacity-50",
         iconOnly ? "h-11 w-11 rounded-xl" : "h-11 rounded-xl text-sm",

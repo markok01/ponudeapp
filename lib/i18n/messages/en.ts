@@ -37,6 +37,12 @@ export const messagesEn: Messages = {
     failed: "Failed",
     cancelled: "Cancelled",
   },
+  calendar: {
+    previous: "Previous month",
+    next: "Next month",
+    days: "{count} days",
+    clear: "No date",
+  },
   currency: {
     RSD: "Dinar (RSD)",
     EUR: "Euro (EUR)",
@@ -142,7 +148,8 @@ export const messagesEn: Messages = {
   },
   customers: {
     title: "Customers",
-    description: "Companies you send quotes to",
+    count: { one: "{count} customers", few: "{count} customers", many: "{count} customers" },
+    withoutQuotes: "{count} without a quote yet",
     new: "New customer",
     edit: "Edit customer",
     name: "Name",
@@ -426,7 +433,12 @@ export const messagesEn: Messages = {
     membersCanLockSaved: "Rule for members saved",
     peopleCount: "Members: {count}",
     peopleInvites: "invites: {count}",
-    appHelp: "Language and faster access from your computer.",
+    appHelp: "Language, look on this device and faster access from your computer.",
+    glass: "Glass effect",
+    glassHelp: "Buttons, search fields, bars, menus, pop-up lists and notifications turn to glass. Applies to this device only.",
+    glassClarity: "Glass transparency",
+    glassSample: "This is how glass looks",
+    glassSampleRow: "Product {count}",
     dataHelp: "Plan, data export, and who did what in the company.",
   },
   catalog: {
@@ -540,11 +552,27 @@ export const messagesEn: Messages = {
     forCustomer: "for",
     customerTitle: "customer name",
     pickCustomer: "Pick a saved customer",
+    noteShort: "Note",
+    until: "until {date}",
     noteInline: "Note shown in the PDF",
     resizeColumn: "Drag to change column width",
     resizePanels: "Drag left or right",
     title: "Quotes",
-    listDescription: "List of all created quotes",
+    number: "Number",
+    time: "Time",
+    today: "Today",
+    yesterday: "Yesterday",
+    waitingCount: {
+      one: "{count} waiting for an answer",
+      few: "{count} waiting for an answer",
+      many: "{count} waiting for an answer",
+    },
+    expiringCount: {
+      one: "{count} expires within 7 days",
+      few: "{count} expire within 7 days",
+      many: "{count} expire within 7 days",
+    },
+    noneWaiting: "No quotes waiting for an answer",
     newQuote: "New quote",
     duplicate: "Duplicate",
     duplicateSuffix: "(copy)",
@@ -669,7 +697,6 @@ export const messagesEn: Messages = {
   },
   upload: {
     title: "Upload price list",
-    description: "Add a PDF or Excel file. You see what changes before it is saved.",
     dropTitle: "Drop the price list here",
     dropTouch: "Add a price list",
     dropNow: "Release the file",
@@ -957,7 +984,6 @@ export const messagesEn: Messages = {
     trialEnds: "Trial ends",
   },
   help: {
-    aria: "More information",
     quoteStatus:
       "Drafts can be edited. Sent/accepted/rejected quotes are locked — prices stay as they were when sent.",
     discount:

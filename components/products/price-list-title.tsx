@@ -126,6 +126,7 @@ export function PriceListTitle({
     <>
       <Popover
         className="min-w-0"
+        unfold={false}
         label={t("lists.select")}
         trigger={(props, open) => (
           <h1 className={cn(shellTitleClass, "overflow-visible")}>
@@ -135,8 +136,9 @@ export function PriceListTitle({
             >
               <span className="min-w-0 truncate">{selected.name}</span>
               <span
+                data-ui-glass-btn="tile"
                 className={cn(
-                  "no-print grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-foreground/6 transition-colors group-hover:bg-foreground/10 group-focus-visible:ring-2 group-focus-visible:ring-ring",
+                  "no-print grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-foreground/6 transition-colors group-hover:bg-foreground/10 group-focus-visible:ring-2 group-focus-visible:ring-ring",
                   open && "bg-foreground/10",
                 )}
               >

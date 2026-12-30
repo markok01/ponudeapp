@@ -39,7 +39,7 @@ export function SendButton(props: ComponentProps<typeof FoldSend>) {
       retryLabel={t("buttons.retry")}
       failedLabel={t("buttons.sendFailed")}
       height={44}
-      radius={12}
+      radius={20}
       {...props}
     />
   );

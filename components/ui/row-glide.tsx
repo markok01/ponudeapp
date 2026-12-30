@@ -27,6 +27,24 @@ export function RowGlide({
 
   useEffect(() => hide(), [resetKey]);
 
+  // Dok se spisak skroluje, isticanje ide pravo na red pod mišem: klizanje bi
+  // na velikom cenovniku crtalo celu tabelu u svakom kadru.
+  useEffect(() => {
+    let rest: number | undefined;
+    const onScroll = (event: Event) => {
+      const mark = markRef.current;
+      if (!mark || !(event.target as Node).contains(mark)) return;
+      mark.setAttribute("data-scrolling", "");
+      window.clearTimeout(rest);
+      rest = window.setTimeout(() => mark.removeAttribute("data-scrolling"), 120);
+    };
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      window.clearTimeout(rest);
+      window.removeEventListener("scroll", onScroll, { capture: true });
+    };
+  }, []);
+
   function follow(event: PointerEvent<HTMLDivElement>) {
     const mark = markRef.current;
     if (!mark || event.pointerType !== "mouse") return;

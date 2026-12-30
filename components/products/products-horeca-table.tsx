@@ -24,6 +24,7 @@ import { useGradualCount } from "@/hooks/use-gradual-count";
 import { useTranslations } from "@/lib/i18n/locale-provider";
 import type { ProductsCatalogColumnKey } from "@/lib/products-catalog-layout";
 import type { TranslateFn } from "@/lib/i18n/translate";
+import { parseTypedPrice } from "@/utils/typed-price";
 import { cn } from "@/lib/utils";
 
 const COL_COUNT = 6;
@@ -35,13 +36,6 @@ type RowDraft = {
   price: string;
   pdv: string;
 };
-
-function parsePriceInput(raw: string): number | null {
-  const trimmed = raw.trim().replace(/\s/g, "");
-  if (!trimmed) return null;
-  const parsed = parseFloat(trimmed.replace(",", "."));
-  return Number.isNaN(parsed) ? null : parsed;
-}
 
 function parsePdvInput(raw: string): number | null {
   const trimmed = raw.trim().replace("%", "");
@@ -113,7 +107,11 @@ function buildPatchFromDraft(
   price: number;
   pdv_percent: number;
 } | null {
-  const price = parsePriceInput(draft.price);
+  // Nedirnuta cena ostaje kakva je bila, bez zaokruživanja iz polja.
+  const price =
+    draft.price.trim() === priceInputValue(product.price).trim()
+      ? product.price
+      : parseTypedPrice(draft.price);
   const pdv = parsePdvInput(draft.pdv);
   if (price == null || pdv == null) return null;
 
@@ -449,6 +447,7 @@ export function ProductsHorecaTable({
         <RowGlide resetKey={productIdsKey}>
         <table
           className="catalog-table catalog-table-products w-full border-separate border-spacing-0 text-sm"
+          data-dirty={dirtyRowIds.size > 0 || undefined}
           style={{
             tableLayout: "fixed",
             width: "100%",
@@ -551,6 +550,7 @@ export function ProductsHorecaTable({
 
       {readOnly || !(hasUnsavedChanges || saving || undoable) ? null : (
       <div
+        data-ui-glass=""
         className={cn(
           "pb-save flex flex-col gap-3 rounded-xl border p-2 pl-3 transition-colors sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
           "bg-card shadow-[var(--shadow-pop)]",
@@ -735,7 +735,7 @@ const EditableProductRow = memo(function EditableProductRow({
   const draft = saved ?? rowDraftFromProduct(product);
   const onDraftChange = (patch: Partial<RowDraft>) => onRowDraftChange(product.id, patch);
   const inputClass =
-    "min-w-0 rounded-lg border-transparent bg-transparent focus-visible:bg-card";
+    "min-w-0 rounded-xl border-transparent bg-transparent focus-visible:bg-card";
 
   const inputStyle = (key: ProductsCatalogColumnKey) => {
     const m = cellMetrics(key);
@@ -751,6 +751,7 @@ const EditableProductRow = memo(function EditableProductRow({
   return (
     <tr
       data-glide-row
+      data-dirty={isDirty || undefined}
       className={cn(
         "[&>td:first-child]:rounded-l-xl [&>td:last-child]:rounded-r-xl",
         isDirty && "[&>td]:bg-amber-500/10",
